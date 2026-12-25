@@ -1,0 +1,73 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "checkTime",
+  "source_code": "function checkTime() private returns(bool exploded) {\n        uint i;\n        uint lostAmount = 0;\n        uint gainPerMember = 0;\n        uint feeCollected = 0;\n        if (red.lastUpdate == blue.lastUpdate && red.lastUpdate + DELAY < block.timestamp) {\n            for (i = 0; i < red.members.length; i++) {\n                balances[red.members[i]] += INVEST_AMOUNT;\n            }\n            for (i = 0; i < blue.members.length; i++) {\n                balances[blue.members[i]] += INVEST_AMOUNT;\n            }\n            historyWinner.push('Tie between Red and Blue');\n            historyRed.push(red.nbrMembers);\n            historyBlue.push(blue.nbrMembers);\n            gameNbr++;\n            return true;\n        }\n        if (red.lastUpdate < blue.lastUpdate) {\n            if (red.lastUpdate + DELAY < block.timestamp) {\n                feeCollected += (red.nbrMembers * INVEST_AMOUNT * FEE / 100);\n                balances[creator] += feeCollected;\n                lostAmount = (red.nbrMembers * INVEST_AMOUNT) - feeCollected;\n                gainPerMember = lostAmount / blue.nbrMembers;\n                for (i = 0; i < blue.members.length; i++) {\n                    balances[blue.members[i]] += (INVEST_AMOUNT + gainPerMember);\n                }\n                historyWinner.push('Red');\n                historyRed.push(red.nbrMembers);\n                historyBlue.push(blue.nbrMembers);\n                gameNbr++;\n                return true;\n            }\n            return false;\n        } else {\n            if (blue.lastUpdate + DELAY < block.timestamp) {\n                feeCollected += (blue.nbrMembers * INVEST_AMOUNT * FEE / 100);\n                balances[creator] += feeCollected;\n                lostAmount = (blue.nbrMembers * INVEST_AMOUNT) - feeCollected;\n                gainPerMember = lostAmount / red.nbrMembers;\n                for (i = 0; i < red.members.length; i++) {\n                    balances[red.members[i]] += (INVEST_AMOUNT + gainPerMember);\n                }\n                historyWinner.push('Blue');\n                historyRed.push(red.nbrMembers);\n                historyBlue.push(blue.nbrMembers);\n                gameNbr++;\n                return true;\n            }\n            return false;\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public constant DELAY =  60 * 60 * 24;",
+      "uint public constant INVEST_AMOUNT = 1000 finney;",
+      "uint constant FEE = 3;",
+      "team public red;",
+      "team public blue;",
+      "mapping(address => uint) public balances;",
+      "address creator;",
+      "string[] public historyWinner;",
+      "uint[] public historyRed;",
+      "uint[] public historyBlue;",
+      "uint public gameNbr;"
+    ],
+    "structs": [
+      "struct team {\n        string name;\n        uint lastUpdate;\n        address[] members;\n        uint nbrMembers;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "checkIfExploded",
+        "code": "function checkIfExploded() {\n        if (checkTime()) {\n            newRound();\n        }\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "helpRed",
+        "code": "function helpRed() {\n        uint i;\n        uint amount = msg.value;\n\n        // Check if Exploded, if so save the previous game\n        // And create a new round\n        checkIfExploded();\n\n        // Update the TimeStamp\n        red.lastUpdate = block.timestamp;\n\n        // Split the incoming money every INVEST_AMOUNT\n        while (amount >= INVEST_AMOUNT) {\n            red.members.push(msg.sender);\n            red.nbrMembers++;\n            amount -= INVEST_AMOUNT;\n        }\n\n        // If there is still some money in the balance, sent it back\n        if (amount > 0) {\n            msg.sender.send(amount);\n        }\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "helpBlue",
+        "code": "function helpBlue() {\n        uint i;\n        uint amount = msg.value;\n\n        // Check if Exploded, if so save the previous game\n        // And create a new game\n        checkIfExploded();\n\n        // Update the TimeStamp\n        blue.lastUpdate = block.timestamp;\n\n        // Split the incoming money every 100 finneys\n        while (amount >= INVEST_AMOUNT) {\n            blue.members.push(msg.sender);\n            blue.nbrMembers++;\n            amount -= INVEST_AMOUNT;\n        }\n\n        // If there is still some money in the balance, sent it back\n        if (amount > 0) {\n            msg.sender.send(amount);\n        }\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=checkTime; operation=加法复合赋值; code=`balances[red.members[i]] += INVEST_AMOUNT;`; reason=可增长的余额状态参与未经显式保护的加法复合赋值，结果直接写入关键余额状态。",
+        "scope=checkTime; operation=乘法、除法与加法复合赋值; code=`feeCollected += (red.nbrMembers * INVEST_AMOUNT * FEE / 100);`; reason=队伍成员数量这一可增长状态参与未保护的连续乘法，计算结果累加到费用金额并随后用于关键余额记账。",
+        "scope=checkTime; operation=减法; code=`lostAmount = (red.nbrMembers * INVEST_AMOUNT) - feeCollected;`; reason=可增长的成员数量参与未经显式保护的乘法和减法，结果继续用于成员收益金额计算。",
+        "scope=checkTime; operation=加法复合赋值; code=`balances[blue.members[i]] += (INVEST_AMOUNT + gainPerMember);`; reason=收益金额参与未经显式保护的加法，结果直接写入关键余额状态。",
+        "scope=checkTime; operation=自增; code=`gameNbr++;`; reason=游戏轮次这一关键状态执行未经显式保护的自增，在给定宽泛编译版本约束下不能确认有编译器默认溢出检查。"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=checkTime; operation=边界条件中的加法比较; code=`red.lastUpdate + DELAY < block.timestamp`; reason=原始加法直接出现在if比较条件中，red.lastUpdate为状态时间戳且加法结果可能回绕后影响爆炸时间判断。",
+        "scope=checkTime; operation=边界条件中的加法比较; code=`blue.lastUpdate + DELAY < block.timestamp`; reason=原始加法直接出现在if比较条件中，blue.lastUpdate为状态时间戳且加法结果可能回绕后影响爆炸时间判断。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

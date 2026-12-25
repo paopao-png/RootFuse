@@ -1,0 +1,33 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "setupDisbursement",
+  "source_code": "function setupDisbursement(uint256 _value, uint256 _timestamp) external returns (uint) {\n        totalAmount = totalAmount + _value;\n        assert(totalAmount >= _value);\n        return totalAmount;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public totalAmount;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=setupDisbursement; operation=加法及关键状态写入; code=`totalAmount = totalAmount + _value;`; reason=可增长状态变量 totalAmount 与外部函数参数 _value 进行未经保护的原始加法，结果直接写入关键累计金额状态 totalAmount。",
+        "scope=setupDisbursement; operation=返回关键金额; code=`return totalAmount;`; reason=累计金额状态 totalAmount 被作为函数返回金额返回，前述未经保护加法的结果可到达关键返回值。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

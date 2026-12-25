@@ -1,0 +1,48 @@
+{
+  "solc_version": "^0.4.10",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "migrate",
+  "source_code": "function migrate(uint256 _value) external {\n        if (migratestate) throw;\n        if (_value == 0) throw;\n        if (_value > balances[msg.sender]) throw;\n        balances[msg.sender] -= _value;\n        totalTokens -= _value;\n        totalMigrated += _value;\n    }",
+  "min_context": {
+    "state_variables": [
+      "bool public migratestate = false;",
+      "uint256 totalTokens;",
+      "mapping (address => uint256) balances;",
+      "uint256 public totalMigrated;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=migrate; operation=减法; code=`totalTokens -= _value;`; reason=函数参数 _value 直接参与未受完整保护的减法，结果写入关键供应量状态 totalTokens，且 ^0.4.10 不保证编译器默认算术检查",
+        "scope=migrate; operation=加法; code=`totalMigrated += _value;`; reason=函数参数 _value 直接参与未受完整保护的加法，结果写入累计迁移金额状态 totalMigrated，且 ^0.4.10 不保证编译器默认算术检查"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=migrate; operation=前置范围检查; code=`if (_value > balances[msg.sender]) throw;`; reason=该检查确保 _value 不大于同一余额被减数 balances[msg.sender]",
+        "scope=migrate; operation=减法; code=`balances[msg.sender] -= _value;`; reason=该减法在对应前置范围检查后执行，相关操作数在两者之间未改变，因此可避免该余额减法下溢"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

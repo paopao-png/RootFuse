@@ -1,0 +1,43 @@
+{
+  "solc_version": "^0.4.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "fallback",
+  "source_code": "function () payable public {\n        buyTickets();\n    }",
+  "min_context": {
+    "state_variables": [
+      "address constant public rakeAddress = 0x15887100f3b3cA0b645F007c6AA11348665c69e5;",
+      "uint constant public prize = 0.1 ether;",
+      "uint constant public rake = 0.02 ether;",
+      "uint constant public totalTickets = 6;",
+      "uint constant public pricePerTicket = (prize + rake) / totalTickets;",
+      "uint public raffleId = 0;",
+      "uint public nextTicket = 0;",
+      "mapping (uint => Contestant) public contestants;",
+      "uint[] public gaps;"
+    ],
+    "structs": [
+      "struct Contestant {\n        address addr;\n        uint raffleId;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "buyTickets",
+        "code": "function buyTickets() payable public {\n        uint moneySent = msg.value;\n\n        while (moneySent >= pricePerTicket && nextTicket <= totalTickets) {\n            uint currTicket = 0;\n            if (gaps.length > 0) {\n                currTicket = gaps[gaps.length-1];\n                gaps.length--;\n            } else {\n                currTicket = nextTicket++;\n            }\n\n            contestants[currTicket] = Contestant(msg.sender, raffleId);\n            TicketPurchase(raffleId, msg.sender, currTicket);\n            moneySent -= pricePerTicket;\n        }\n\n        // Choose winner if we sold all the tickets\n        if (nextTicket > totalTickets) {\n            chooseWinner();\n        }\n\n        // Send back leftover money\n        if (moneySent > 0) {\n            msg.sender.transfer(moneySent);\n        }\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "chooseWinner",
+        "code": "function chooseWinner() private {\n        uint lastWinningNumber = getRandom();\n        address winningAddress = contestants[lastWinningNumber].addr;\n        RaffleResult(\n            raffleId, lastWinningNumber, winningAddress, block.timestamp,\n            block.number, block.gaslimit, block.difficulty, msg.gas,\n            msg.value, msg.sender, block.coinbase, getSha()\n        );\n        resetRaffle();\n        winningAddress.transfer(prize);\n        rakeAddress.transfer(rake);\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,42 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "add_overflow",
+  "source_code": "function add_overflow() returns (uint256 _overflow) {\n        uint256 max = 2**256 - 1;\n        return max.add(1);\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=add_overflow; operation=complete_safemath; code=`return max.add(1);`; reason=返回值相关的加法使用已通过上下文确认的 SafeMath add，库实现会在加法后断言结果不小于第一个操作数，从而完整覆盖该加法的溢出检查"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

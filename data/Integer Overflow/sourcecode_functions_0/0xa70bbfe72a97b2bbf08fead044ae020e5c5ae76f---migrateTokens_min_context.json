@@ -1,0 +1,59 @@
+{
+  "solc_version": "^0.4.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "migrateTokens",
+  "source_code": "function migrateTokens(address _owner)\n        onlyMigrationManager\n        onlyWhileMigrating\n    {\n        assert(token.balanceOf(_owner) != 0);\n        var migratedValue = token.balanceOf(_owner);\n        funded = funded.sub(migratedValue);\n        LogMigrate(_owner, migratedValue);\n        if(funded == 0) {\n            currentPhase = Phase.Migrated;\n            LogPhaseSwitch(Phase.Migrated);\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "DBIPToken public token;",
+      "Phase public currentPhase = Phase.Created;",
+      "uint256 public funded = 0;",
+      "address public migrationManager;",
+      "mapping (address => uint256) private balance;"
+    ],
+    "structs": [],
+    "enums": [
+      "enum Phase {\n        Created,\n        Running,\n        Finished,\n        Finalized,\n        Migrating,\n        Migrated\n    }"
+    ],
+    "modifiers": [
+      "modifier onlyMigrationManager() { require(msg.sender == migrationManager); _; }",
+      "modifier onlyWhileMigrating() {assert(currentPhase == Phase.Migrating); _;}"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "balanceOf",
+        "code": "function balanceOf(address _owner) constant returns (uint256 balanceOf) {\n        return balance[_owner];\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=migrateTokens; operation=complete_safemath; code=`funded = funded.sub(migratedValue);`; reason=对关键状态变量 funded 的减法通过已应用的 SafeMath.sub 执行，SafeMath 的 sub 在执行减法前验证减数不大于被减数。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

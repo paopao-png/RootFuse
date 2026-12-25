@@ -1,0 +1,36 @@
+{
+  "solc_version": "^0.4.6",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "buy",
+  "source_code": "function buy() isOpen public payable {\n      balanceOf[msg.sender] = msg.value;\n      totalSupply += msg.value;\n      Bought(msg.sender, msg.value);\n    }",
+  "min_context": {
+    "state_variables": [
+      "bool public campaignOpen;",
+      "uint public totalSupply;",
+      "mapping (address => uint256) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier isOpen {\n      if(campaignOpen != true) throw;\n      _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=buy; operation=加法复合赋值; code=`totalSupply += msg.value;`; reason=msg.value 是外部调用者可控的支付输入，未经 SafeMath、运算前范围检查或编译器默认检查保护即参与加法，并将结果写入关键供应量状态变量 totalSupply"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,35 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "createRandomNumber",
+  "source_code": "function createRandomNumber() returns (uint256) {\n        for (cnt = 0; cnt < lastRandom % 5; cnt++){\n            lastBlock = lastBlock - block.timestamp;\n        }\n        return lastBlock;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 private lastBlock;",
+      "uint256 private lastRandom;",
+      "uint cnt;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=createRandomNumber; operation=减法及状态写入; code=`lastBlock = lastBlock - block.timestamp;`; reason=可增长状态变量 lastBlock 与区块时间戳参与未经保护的减法，结果写回状态变量 lastBlock；该版本约束不保证 Solidity 0.8.0+ 的默认算术检查，减法可能下溢。",
+        "scope=createRandomNumber; operation=返回关键值; code=`return lastBlock;`; reason=经过未经保护减法更新的状态变量 lastBlock 被作为函数返回值返回，使该算术结果到达关键输出位置。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,97 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "purchase",
+  "source_code": "function purchase(uint256 _tokenId) public payable whenNotPaused {\n        address oldOwner = ownerOf(_tokenId);\n        address newOwner = msg.sender;\n        uint256 sellingPrice = priceOf(_tokenId);\n        require(oldOwner != address(0));\n        require(newOwner != address(0));\n        require(oldOwner != newOwner);\n        require(!_isContract(newOwner));\n        require(sellingPrice > 0);\n        require(msg.value >= sellingPrice);\n        _transfer(oldOwner, newOwner, _tokenId);\n        tokenIdToPrice[_tokenId] = nextPriceOf(_tokenId);\n        TokenSold(_tokenId, kittens[_tokenId].name, sellingPrice, priceOf(_tokenId), oldOwner, newOwner);\n        uint256 excess = msg.value.sub(sellingPrice);\n        uint256 contractCut = sellingPrice.mul(6).div(100);\n        if (oldOwner != address(this)) {\n            oldOwner.transfer(sellingPrice.sub(contractCut));\n        }\n        if (excess > 0) {\n            newOwner.transfer(excess);\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (uint256 => address) private tokenIdToOwner;",
+      "mapping (uint256 => uint256) private tokenIdToPrice;",
+      "mapping (address => uint256) private ownershipTokenCount;",
+      "mapping (uint256 => address) public tokenIdToApproved;",
+      "Kittens[] private kittens;",
+      "uint256 private increaseLimit1 = 0.02 ether;",
+      "uint256 private increaseLimit2 = 0.5 ether;",
+      "uint256 private increaseLimit3 = 2.0 ether;",
+      "uint256 private increaseLimit4 = 5.0 ether;",
+      "bool public paused = false;"
+    ],
+    "structs": [
+      "struct Kittens {\n        string name;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier whenNotPaused() {\n        require(!paused);\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "ownerOf",
+        "code": "function ownerOf(uint256 _tokenId) public view returns (address _owner) {\n        _owner = tokenIdToOwner[_tokenId];\n        // require(_owner != address(0));\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "priceOf",
+        "code": "function priceOf(uint256 _tokenId) public view returns (uint256 _price) {\n        return tokenIdToPrice[_tokenId];\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_isContract",
+        "code": "function _isContract(address addr) private view returns (bool) {\n        uint256 size;\n        assembly { size := extcodesize(addr) }\n        return size > 0;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_transfer",
+        "code": "function _transfer(address _from, address _to, uint256 _tokenId) private {\n        // Since the number of tokens is capped to 2^32 we can't overflow this\n        ownershipTokenCount[_to]++;\n        // Transfer ownership\n        tokenIdToOwner[_tokenId] = _to;\n\n        // When creating new token _from is 0x0, but we can't account that address.\n        if (_from != address(0)) {\n            ownershipTokenCount[_from]--;\n            // clear any previously approved ownership exchange\n            delete tokenIdToApproved[_tokenId];\n        }\n\n        // Emit the transfer event.\n        Transfer(_from, _to, _tokenId);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "nextPriceOf",
+        "code": "function nextPriceOf(uint256 _tokenId) public view returns (uint256 _nextPrice) {\n        uint256 _price = priceOf(_tokenId);\n        if (_price < increaseLimit1) {\n            return _price.mul(200).div(95);\n        } else if (_price < increaseLimit2) {\n            return _price.mul(135).div(96);\n        } else if (_price < increaseLimit3) {\n            return _price.mul(125).div(97);\n        } else if (_price < increaseLimit4) {\n            return _price.mul(117).div(97);\n        } else {\n            return _price.mul(115).div(98);\n        }\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n        return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "div",
+        "code": "function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        // assert(b > 0); // Solidity automatically throws when dividing by 0\n        uint256 c = a / b;\n        // assert(a == b * c + a % b); // There is no case in which this doesn't hold\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=purchase; operation=complete_safemath; code=`uint256 excess = msg.value.sub(sellingPrice);`; reason=来自支付金额的减法通过SafeMath的sub执行，完整覆盖该下溢风险节点，结果用于后续退款金额。",
+        "scope=purchase; operation=complete_safemath; code=`uint256 contractCut = sellingPrice.mul(6).div(100);`; reason=售价参与的乘法通过SafeMath的mul执行，后续除法也使用SafeMath的div，完整覆盖该表达式中可能溢出的乘法节点，结果用于卖家转账金额计算。",
+        "scope=purchase; operation=complete_safemath; code=`oldOwner.transfer(sellingPrice.sub(contractCut));`; reason=卖家转账金额中的减法通过SafeMath的sub执行，完整覆盖该下溢风险节点。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

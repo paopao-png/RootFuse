@@ -1,0 +1,63 @@
+{
+  "solc_version": "^0.4.25",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _to, uint256 _value) public onlyPayloadSize(2) returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[msg.sender]);\n        require(transfersEnabled);\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) balances;",
+      "bool public transfersEnabled;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyPayloadSize(uint numwords) {\n        assert(msg.data.length == numwords * 32 + 4);\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "claimTokens",
+        "code": "function claimTokens() public onlyOwner {\n        owner.transfer(this.balance);\n        uint256 balance = balanceOf(this);\n        transfer(owner, balance);\n        Transfer(this, owner, balance);\n    }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=valid_precondition_range_check; code=`require(_value <= balances[msg.sender]);`; reason=该前置检查以同一余额和同一减数约束后续减法，保证减法不会下溢",
+        "scope=transfer; operation=valid_precondition_range_check; code=`balances[msg.sender] = balances[msg.sender].sub(_value);`; reason=该减法位于对应余额范围检查之后，相关操作数在两者之间未被改变",
+        "scope=transfer; operation=complete_safemath; code=`balances[msg.sender] = balances[msg.sender].sub(_value);`; reason=余额减法通过SafeMath风格的sub执行，覆盖该可能下溢的算术节点",
+        "scope=transfer; operation=complete_safemath; code=`balances[_to] = balances[_to].add(_value);`; reason=余额加法通过SafeMath风格的add执行，覆盖该可能溢出的算术节点"
+      ],
+      "subtypes": [
+        "complete_safemath",
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

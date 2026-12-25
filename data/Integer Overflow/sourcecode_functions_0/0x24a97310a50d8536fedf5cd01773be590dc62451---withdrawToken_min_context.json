@@ -1,0 +1,53 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "withdrawToken",
+  "source_code": "function withdrawToken(address beneficiary, uint withdrawAmount) external onlyOwner {\n        require (withdrawAmount <= ERC20(ERC20ContractAddres).balanceOf(address(this)));\n        uint safetyAmount = tokenJackpotSize.add(lockedTokenInBets);\n        safetyAmount = safetyAmount.add(withdrawAmount);\n        require (safetyAmount <= ERC20(ERC20ContractAddres).balanceOf(address(this)));\n         ERC20(ERC20ContractAddres).transfer(beneficiary, withdrawAmount);\n         emit TokenPayment(beneficiary, withdrawAmount);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public tokenJackpotSize;",
+      "uint public lockedTokenInBets;",
+      "address public owner;",
+      "address public ERC20ContractAddres;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner {\n        require (msg.sender == owner);\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;",
+      "using SafeMath for uint128;",
+      "using SafeMath for uint40;",
+      "using SafeMath for uint8;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    require(c >= a);\n\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdrawToken; operation=complete_safemath; code=`uint safetyAmount = tokenJackpotSize.add(lockedTokenInBets);`; reason=状态变量 tokenJackpotSize 与 lockedTokenInBets 的加法通过 SafeMath 风格的 add 完整执行，SafeMath 上下文实现会在溢出时拒绝该运算",
+        "scope=withdrawToken; operation=complete_safemath; code=`safetyAmount = safetyAmount.add(withdrawAmount);`; reason=中间金额 safetyAmount 与函数参数 withdrawAmount 的加法通过 SafeMath 风格的 add 完整执行，其结果用于后续余额边界校验"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

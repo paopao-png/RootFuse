@@ -1,0 +1,1 @@
+The balanceOf function is a public constant getter that reads balances[_owner] from the balances mapping and returns it as a uint256. It performs no arithmetic, external calls, authorization checks, or state updates, so its result depends only on the stored balance for the supplied address and execution has no direct effect on contract state or assets.

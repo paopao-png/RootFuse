@@ -1,0 +1,38 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "shareProfits",
+  "source_code": "function shareProfits() {\n        if (currentBankroll <= initialBankroll) throw;\n        uint256 profit = currentBankroll - initialBankroll;\n        if (!ADMIN_CONTRACT.call.value(profit)()) throw;\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public ADMIN_CONTRACT;",
+      "uint256 public initialBankroll;",
+      "uint256 public currentBankroll;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=shareProfits; operation=前置范围检查; code=`if (currentBankroll <= initialBankroll) throw;`; reason=该条件确保继续执行时currentBankroll大于initialBankroll，从而满足后续减法的被减数不小于减数",
+        "scope=shareProfits; operation=受保护减法; code=`uint256 profit = currentBankroll - initialBankroll;`; reason=该减法前已有约束相同操作数的范围检查，且两者之间没有改变相关状态或操作数的调用"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

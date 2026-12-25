@@ -1,0 +1,24 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "vestedAmount",
+  "source_code": "function vestedAmount(address _beneficiary) public view returns (uint256) {\n    Vesting storage vesting = vestings[_beneficiary];\n    if (block.timestamp < vesting.cliff) {\n        return block.timestamp;\n    }\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => Vesting) public vestings;"
+    ],
+    "structs": [
+      "struct Vesting {\n    uint256 cliff;\n  }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

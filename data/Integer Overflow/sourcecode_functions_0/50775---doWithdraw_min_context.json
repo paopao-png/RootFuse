@@ -1,0 +1,47 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "doWithdraw",
+  "source_code": "function doWithdraw(address from,  uint256 amount) internal {\n        require(balances[from] >= amount);\n        balances[from] = balances[from].sub(amount);\n        from.call.value(amount)();\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) public balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=doWithdraw; operation=SafeMath减法保护; code=`balances[from] = balances[from].sub(amount);`; reason=余额减法通过SafeMath风格的sub执行，库实现会断言减数不大于被减数。",
+        "scope=doWithdraw; operation=减法前置范围检查; code=`require(balances[from] >= amount);`; reason=该检查在目标减法之前约束同一余额和同一amount，保证减法不会下溢。",
+        "scope=doWithdraw; operation=受保护的目标减法; code=`balances[from] = balances[from].sub(amount);`; reason=此前置检查直接控制该余额扣减，且两者之间相关操作数未被改变。"
+      ],
+      "subtypes": [
+        "complete_safemath",
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

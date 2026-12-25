@@ -1,0 +1,55 @@
+{
+  "solc_version": "^0.4.25",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "deposit",
+  "source_code": "function deposit(address payee, uint256 amount) internal {\n        _deposits[payee] = _deposits[payee].add(amount);\n        emit Deposited(payee, amount);\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) private _deposits;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_distribute",
+        "code": "function _distribute() internal {\n        // calculate commission\n        commission = fund.mul(15).div(100);\n        totalBetsWithoutCommission = fund.sub(commission);\n        deposit(owner, commission);\n        // calculate and make deposits\n        for (uint i = 0; i < totalPlayers[wallets[winner]]; i++) {\n            uint percents = playersBets[wallets[winner]][players[wallets[winner]][i]].mul(10000).div(totalBets[wallets[winner]]);\n            deposit(players[wallets[winner]][i], totalBetsWithoutCommission.mul(percents).div(10000));\n        }\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "participate",
+        "code": "function participate(address player, uint256 amount) external validWallets {\n        if (now >= finishTime || participators >= max_participators) {\n            // send all funds to this wallet\n            fund = _fundriser();\n            // if it has participators\n            if(fund > 0) {\n                // get winner\n                winner = _randomizer();\n                // _distribute\n                _distribute();\n                // clear state\n                _collector();\n                // log data\n                _logger(wallets[winner], fund);\n            }\n            // update round\n            finishTime = finishTime.add(roundTime);\n        }\n\n        if (playersBets[msg.sender][player] == 0) {\n            players[msg.sender][totalPlayers[msg.sender]] = player;\n            totalPlayers[msg.sender] = totalPlayers[msg.sender].add(1);\n            participators = participators.add(1);\n        }\n        playersBets[msg.sender][player] = playersBets[msg.sender][player].add(amount);\n        totalBets[msg.sender] = totalBets[msg.sender].add(amount);\n    }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        uint256 c = _a + _b;\n        require(c >= _a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=deposit; operation=complete_safemath; code=`_deposits[payee] = _deposits[payee].add(amount);`; reason=对可增长的存款状态值与函数参数 amount 的加法使用了 SafeMath 风格的 add，覆盖了该关键加法运算。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

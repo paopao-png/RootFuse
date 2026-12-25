@@ -1,0 +1,52 @@
+{
+  "solc_version": "^0.4.10",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "fallback",
+  "source_code": "function() payable {\n        require (!purchasingAllowed) ;\n        if (msg.value == 0) { return; }\n        owner.transfer(msg.value);\n        totalContribution += msg.value;\n        require (totalSupply < tokenCreationCap);\n        uint256 tokensIssued = safeMult(msg.value, tokenExchangeRate);\n        totalSupply += tokensIssued;\n        balances[msg.sender] += tokensIssued;\n        Transfer(address(this), msg.sender, tokensIssued);\n        tokenRemainCap = safeSubtract(tokenCreationCap, totalSupply);\n    }",
+  "min_context": {
+    "state_variables": [
+      "address owner = msg.sender;",
+      "bool public purchasingAllowed = false;",
+      "mapping (address => uint256) balances;",
+      "uint256 public totalContribution = 0;",
+      "uint256 public constant tokenCreationCap =  500000000000000000000000000;",
+      "uint256 public constant tokenExchangeRate = 280;",
+      "uint256 public totalSupply = 0;",
+      "uint256 public tokenRemainCap = 0;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "safeMult",
+        "code": "function safeMult(uint256 x, uint256 y) internal returns(uint256) {\n      uint256 z = x * y;\n      assert((x == 0)||(z/x == y));\n      return z;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "safeSubtract",
+        "code": "function safeSubtract(uint256 x, uint256 y) internal returns(uint256) {\n      assert(x >= y);\n      uint256 z = x - y;\n      return z;\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=加法复合赋值; code=`totalContribution += msg.value;`; reason=msg.value 是外部可控支付输入，未经显式范围保护即累加写入总贡献额这一关键状态。",
+        "scope=fallback; operation=加法复合赋值; code=`totalSupply += tokensIssued;`; reason=tokensIssued 由包含 msg.value 的购币计算得到，该值未经对此次 totalSupply 加法的运算前范围检查即写入总供应量这一关键状态。",
+        "scope=fallback; operation=加法复合赋值; code=`balances[msg.sender] += tokensIssued;`; reason=tokensIssued 源自用户支付金额，未经对此次余额加法的运算前范围检查即累加写入用户余额这一关键金额状态。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

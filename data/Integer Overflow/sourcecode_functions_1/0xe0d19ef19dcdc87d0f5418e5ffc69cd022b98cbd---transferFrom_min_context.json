@@ -1,0 +1,74 @@
+{
+  "solc_version": "^0.4.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transferFrom",
+  "source_code": "function transferFrom(address _from, address _to, uint256 totalTokensToTransfer, uint256 deadLine_Locked) public returns(bool success) {\n        require(_from != 0x0);\n        require(_to != 0x0);\n        require(totalTokensToTransfer > 0);\n        require(now > deadLine_Locked || _from == owner);\n        if (balances[_from] >= totalTokensToTransfer && allowance(_from, _to) >= totalTokensToTransfer) {\n            balances[_to] += totalTokensToTransfer;\n            balances[_from] -= totalTokensToTransfer;\n            allowed[_from][msg.sender] -= totalTokensToTransfer;\n            Transfer(_from, _to, totalTokensToTransfer);\n            return true;\n        } else {\n            return false;\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) balances;",
+      "mapping(address => mapping(address => uint256)) allowed;",
+      "address public owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "allowance",
+        "code": "function allowance(address _owner, address _spender) public constant returns(uint256 remaining) {\n        return allowed[_owner][_spender];\n    }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() payable public whenNotPaused{\n        require(msg.sender != 0x0);\n        require(now < deadLine);\n        if(isBurned){\n            revert();\n        }\n        uint tokensToTransfer = 0;\n        if(tokensDistributed >= 0 && tokensDistributed < firstBonusEstimate){\n            tokensToTransfer = (( msg.value * rateForToken ) / firstBonusPriceRate);\n        }\n        if(tokensDistributed >= firstBonusEstimate && tokensDistributed < secondBonusEstimate){\n            tokensToTransfer = (( msg.value * rateForToken ) / secondBonusPriceRate);\n        }\n        if(tokensDistributed >= secondBonusEstimate && tokensDistributed < thirdBonusEstimate){\n            tokensToTransfer = (( msg.value * rateForToken ) / thirdBonusPriceRate);\n        }\n        if(tokensDistributed >= thirdBonusEstimate && tokensDistributed < fourthBonusEstimate){\n            tokensToTransfer = (( msg.value * rateForToken ) / fourthBonusPriceRate);\n        }\n        \n        if(balances[owner] < tokensToTransfer) \n        {\n           revert();\n        }\n        \n        allowed[owner][msg.sender] += tokensToTransfer;\n        bool transferRes=transferFrom(owner, msg.sender, tokensToTransfer, deadLine);\n        if (!transferRes) {\n            revert();\n        }\n        else{\n            tokensDistributed += tokensToTransfer;\n            etherRaised += msg.value;\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferBountyReserveTokens",
+        "code": "function transferBountyReserveTokens(address _bountyAddress, uint256 tokensToTransfer) public onlyOwner {\n        tokensToTransfer = tokensToTransfer * (10 ** uint256(decimals));\n        if(bountyReserveTokensDistributed + tokensToTransfer > bountyReserveTokens){\n            revert();\n        }\n        allowed[owner][_bountyAddress] += tokensToTransfer;\n        bool transferRes=transferFrom(owner, _bountyAddress, tokensToTransfer, deadLine);\n        if (!transferRes) {\n            revert();\n        }\n        else{\n            bountyReserveTokensDistributed += tokensToTransfer;\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferTeamReserveTokens",
+        "code": "function transferTeamReserveTokens(address _teamAddress, uint256 tokensToTransfer) public onlyOwner {\n        tokensToTransfer = tokensToTransfer * (10 ** uint256(decimals));\n        if(teamReserveTokensDistributed + tokensToTransfer > teamReserveTokens){\n            revert();\n        }\n        allowed[owner][_teamAddress] += tokensToTransfer;\n        bool transferRes=transferFrom(owner, _teamAddress, tokensToTransfer, deadLine);\n        if (!transferRes) {\n            revert();\n        }\n        else{\n            teamReserveTokensDistributed += tokensToTransfer;\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferAdvisoryReserveTokens",
+        "code": "function transferAdvisoryReserveTokens(address _advisoryAddress, uint256 tokensToTransfer) public onlyOwner {\n        tokensToTransfer = tokensToTransfer * (10 ** uint256(decimals));\n        if(advisoryReserveTokensDistributed + tokensToTransfer > advisoryReserveTokens){\n            revert();\n        }\n        allowed[owner][_advisoryAddress] += tokensToTransfer;\n        bool transferRes=transferFrom(owner, _advisoryAddress, tokensToTransfer, deadLine);\n        if (!transferRes) {\n            revert();\n        }\n        else{\n            advisoryReserveTokensDistributed += tokensToTransfer;\n        }\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=加法复合赋值; code=`balances[_to] += totalTokensToTransfer;`; reason=外部参数 totalTokensToTransfer 直接参与未受保护的加法并写入余额状态，Solidity ^0.4.0 不保证默认溢出检查",
+        "scope=transferFrom; operation=减法复合赋值; code=`allowed[_from][msg.sender] -= totalTokensToTransfer;`; reason=外部参数 totalTokensToTransfer 参与额度状态扣减，但条件检查的是 allowance(_from, _to) 而实际扣减的是 allowed[_from][msg.sender]，操作数索引不一致，不能确认该减法受到有效前置检查保护"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=运算前范围检查; code=`if (balances[_from] >= totalTokensToTransfer && allowance(_from, _to) >= totalTokensToTransfer) {`; reason=分支条件在余额扣减前约束同一余额项 balances[_from] 不小于同一扣减量 totalTokensToTransfer，且该条件控制后续运算",
+        "scope=transferFrom; operation=受保护的减法复合赋值; code=`balances[_from] -= totalTokensToTransfer;`; reason=该余额减法位于对应范围检查控制的分支内，相关操作数在检查与运算之间未改变"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

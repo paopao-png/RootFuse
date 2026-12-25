@@ -1,0 +1,22 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "flush",
+  "source_code": "function flush() {\n        if (!parentAddress.call.value(this.balance)()) throw;\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public parentAddress;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

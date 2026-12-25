@@ -1,0 +1,24 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "releasableAmount",
+  "source_code": "function releasableAmount(address _owner) public view returns (uint256){\n        TimeEnvoy storage owner = owners[_owner];\n        if (block.timestamp >= owner.releaseTime) {\n            return owner.balance;\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => TimeEnvoy) internal owners;"
+    ],
+    "structs": [
+      "struct TimeEnvoy {\n        uint releaseTime;\n        uint balance;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

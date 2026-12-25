@@ -1,0 +1,50 @@
+{
+  "solc_version": "^0.4.17",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transferFrom",
+  "source_code": "function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n        if (frozenAccount[_from]) throw;\n        if (balanceOf[_from] < _value) throw;\n        if (balanceOf[_to] + _value < balanceOf[_to]) throw;\n        if (_value > allowance[_from][msg.sender]) throw;\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        allowance[_from][msg.sender] -= _value;\n        Transfer(_from, _to, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address=>bool) public frozenAccount;",
+      "mapping (address => uint256) public balanceOf;",
+      "mapping (address => mapping (address => uint256)) public allowance;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "overflowable_boundary_check",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=加法边界比较; code=`if (balanceOf[_to] + _value < balanceOf[_to]) throw;`; reason=原始加法直接出现在if比较条件中，比较的是可能发生回绕的加法结果与原余额。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=减法前置范围检查; code=`if (balanceOf[_from] < _value) throw;`; reason=该检查确保_value不大于同一余额操作数，可保护后续对balanceOf[_from]的减法。",
+        "scope=transferFrom; operation=受保护减法; code=`balanceOf[_from] -= _value;`; reason=同一操作数已在此前接受余额不少于_value的范围检查，且二者之间未改变相关余额或_value。",
+        "scope=transferFrom; operation=加法前置范围检查; code=`if (balanceOf[_to] + _value < balanceOf[_to]) throw;`; reason=该回绕检测在后续加法前确保加法结果未小于原余额，从而控制同一余额与_value的加法不会回绕。",
+        "scope=transferFrom; operation=受保护加法; code=`balanceOf[_to] += _value;`; reason=同一操作数已通过此前的加法回绕检测，且二者之间未改变相关余额或_value。",
+        "scope=transferFrom; operation=减法前置范围检查; code=`if (_value > allowance[_from][msg.sender]) throw;`; reason=该检查确保_value不大于同一allowance操作数，可保护后续扣减。",
+        "scope=transferFrom; operation=受保护减法; code=`allowance[_from][msg.sender] -= _value;`; reason=同一操作数已在此前接受_value不大于allowance的范围检查，且二者之间未改变相关allowance或_value。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

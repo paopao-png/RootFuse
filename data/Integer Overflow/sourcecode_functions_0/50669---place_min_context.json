@@ -1,0 +1,53 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "place",
+  "source_code": "function place(uint cell) external returns (uint){\n        rand1 = rand1.add(block.timestamp);\n        rand2 = rand2.sub(uint(msg.sender));\n        return rand2.add(rand2);\n     }",
+  "min_context": {
+    "state_variables": [
+      "uint public rand1;",
+      "uint public rand2;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=place; operation=complete_safemath; code=`rand1 = rand1.add(block.timestamp);`; reason=状态变量与区块时间戳的加法通过 SafeMath 风格的 add 完整执行，库实现对加法结果进行断言检查",
+        "scope=place; operation=complete_safemath; code=`rand2 = rand2.sub(uint(msg.sender));`; reason=状态变量与地址转换值的减法通过 SafeMath 风格的 sub 完整执行，库实现先断言减数不大于被减数",
+        "scope=place; operation=complete_safemath; code=`return rand2.add(rand2);`; reason=返回值加法通过 SafeMath 风格的 add 完整执行，库实现对加法结果进行断言检查"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,60 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "safeSub",
+  "source_code": "function safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _to, uint256 _value) onlyPayloadSize(2 * 32) public returns (bool success) {\n    require(_to != 0);\n    uint256 balanceFrom = balances[msg.sender];\n    require(_value <= balanceFrom);\n\n    // SafeMath safeSub will throw if there is not enough balance.\n    balances[msg.sender] = safeSub(balanceFrom, _value);\n    balances[_to] = safeAdd(balances[_to], _value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_to != 0);\n    uint256 allowToTrans = allowed[_from][msg.sender];\n    uint256 balanceFrom = balances[_from];\n    require(_value <= balanceFrom);\n    require(_value <= allowToTrans);\n\n    balances[_to] = safeAdd(balances[_to], _value);\n    balances[_from] = safeSub(balanceFrom, _value);\n    allowed[_from][msg.sender] = safeSub(allowToTrans, _value);\n    Transfer(_from, _to, _value);\n    return true;\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "subApproval",
+        "code": "function subApproval(address _spender, uint256 _subtractedValue)\n  onlyPayloadSize(2 * 32)\n  public returns (bool success) {\n\n      uint256 oldVal = allowed[msg.sender][_spender];\n\n      if (_subtractedValue > oldVal) {\n          allowed[msg.sender][_spender] = 0;\n      } else {\n          allowed[msg.sender][_spender] = safeSub(oldVal, _subtractedValue);\n      }\n      Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n      return true;\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "migrate",
+        "code": "function migrate() public {\n        require(migrationAgent != 0);\n        uint value = balances[msg.sender];\n        balances[msg.sender] = safeSub(balances[msg.sender], value);\n        totalSupply = safeSub(totalSupply, value);\n        MigrationAgent(migrationAgent).migrateFrom(msg.sender, value);\n        Upgrade(msg.sender, migrationAgent, value);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fallback",
+        "code": "function () public payable {\n      require(migrationAgent != 0);\n      require(balances[msg.sender] > 0);\n      migrate();\n      msg.sender.transfer(msg.value);\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=safeSub; operation=前置范围检查; code=`assert(b <= a);`; reason=在减法执行前约束减数b不大于被减数a，可防止下溢",
+        "scope=safeSub; operation=减法; code=`return a - b;`; reason=该减法的相同操作数a和b已受前置范围检查约束，且检查与运算之间未改变操作数"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

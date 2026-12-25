@@ -1,0 +1,52 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "vestedAmount",
+  "source_code": "function vestedAmount(uint256 currentBalance) public view returns (uint256) {\n    uint256 totalBalance = currentBalance.add(100);\n    if (block.timestamp >= duration) {\n        return totalBalance.mul(start);\n    }\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public start;",
+      "uint256 public duration;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=vestedAmount; operation=complete_safemath; code=`uint256 totalBalance = currentBalance.add(100);`; reason=加法通过已启用的 SafeMath add 执行，库实现对加法溢出进行了断言检查",
+        "scope=vestedAmount; operation=complete_safemath; code=`return totalBalance.mul(start);`; reason=乘法通过已启用的 SafeMath mul 执行，库实现对乘法溢出进行了检查，结果作为返回金额时仍受保护"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

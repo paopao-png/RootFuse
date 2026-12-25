@@ -1,0 +1,60 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "safeSub",
+  "source_code": "function safeSub(uint a, uint b) internal returns (uint) {\n\t    assert(b <= a);\n\t    return a - b;\n\t  }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _to, uint _value) returns (bool success) {\n\t    balances[msg.sender] = safeSub(balances[msg.sender], _value);\n\t    balances[_to] = safeAdd(balances[_to], _value);\n\t    Transfer(msg.sender, _to, _value);\n\t    return true;\n\t  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address _from, address _to, uint _value) returns (bool success) {\n\t    uint _allowance = allowed[_from][msg.sender];\n\t\n\n\t    balances[_to] = safeAdd(balances[_to], _value);\n\t    balances[_from] = safeSub(balances[_from], _value);\n\t    allowed[_from][msg.sender] = safeSub(_allowance, _value);\n\t    Transfer(_from, _to, _value);\n\t    return true;\n\t  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "RealstateOceanProject1",
+        "code": "function RealstateOceanProject1(address _founder) payable {\n\t        owner = msg.sender;\n\t        founder = _founder;\n\t\n\n\t        // Move team token pool to founder balance\n\t        balances[founder] = team;\n\t        // Sub from total tokens team pool\n\t        totalTokens = safeSub(totalTokens, team);\n\t        // Sub from total tokens bounty pool\n\t        totalTokens = safeSub(totalTokens, bounty);\n\t        // Total supply is 100000000\n\t        totalSupply = totalTokens;\n\t        balances[owner] = totalSupply;\n\t    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "buy",
+        "code": "function buy() public payable returns(bool) {\n\t        // Buy allowed if contract is not on halt\n\t        require(!halted);\n\t        // Amount of wei should be more that 0\n\t        require(msg.value>0);\n\t\n\n\t        // Count expected tokens price\n\t        uint tokens = msg.value * 10**18 / price();\n\t\n\n\t        // Total tokens should be more than user want's to buy\n\t        require(balances[owner]>tokens);\n\t\n\n\t        // ICO Token Price\n\t        if (ICO) {\n\t            tokens = (tokens / 1000) * EthPrice;\n\t        }\n\t\n\n\t        // Check how much tokens already sold\n\t        if (ICO) {\n\t            // Check that required tokens count are less than tokens already sold on ICO\n\t            require(safeAdd(presaleTokenSupply, tokens) < ICOCap);\n\t        } \n\n\t        // Send wei to founder address\n\t        founder.transfer(msg.value);\n\t\n\n\t        // Add tokens to user balance and remove from totalSupply\n\t        balances[msg.sender] = safeAdd(balances[msg.sender], tokens);\n\t        // Remove sold tokens from total supply count\n\t        balances[owner] = safeSub(balances[owner], tokens);\n\t\n\n\t        // Update stats\n\t        if (ICO) {\n\t            ICOTokenSupply  = safeAdd(ICOTokenSupply, tokens);\n\t        }\n\t        presaleTokenSupply = safeAdd(presaleTokenSupply, tokens);\n\t        presaleEtherRaised = safeAdd(presaleEtherRaised, msg.value);\n\t\n\n\t        // Send buy RSO-P1 token action\n\t        Buy(msg.sender, msg.value, tokens);\n\t\n\n\t        // /* Emit log events */\n\t        TokensSent(msg.sender, tokens);\n\t        ContributionReceived(msg.sender, msg.value);\n\t        Transfer(owner, msg.sender, tokens);\n\t\n\n\t        return true;\n\t    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fallback",
+        "code": "function() payable {\n\t        buy();\n\t    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=safeSub; operation=valid_precondition_range_check; code=`assert(b <= a);`; reason=断言在减法执行前约束同一减数 b 不大于被减数 a，能够防止该减法下溢",
+        "scope=safeSub; operation=protected subtraction; code=`return a - b;`; reason=该减法的两个操作数与此前断言一致，且二者之间未发生改变，因此受到有效前置范围检查保护"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

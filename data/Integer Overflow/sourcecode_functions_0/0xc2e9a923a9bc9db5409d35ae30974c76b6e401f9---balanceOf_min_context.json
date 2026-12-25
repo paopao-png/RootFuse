@@ -1,0 +1,28 @@
+{
+  "solc_version": "^0.4.15",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "balanceOf",
+  "source_code": "function balanceOf(address _owner) public view returns (uint256 count) {\n      return ownershipTokenCount[_owner];\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) ownershipTokenCount;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "tokensOfOwner",
+        "code": "function tokensOfOwner(address _owner) external view returns(uint256[]) {\n        uint256 tokenCount = balanceOf(_owner);\n        if (tokenCount == 0) {\n            return new uint256[](0);\n        } else {\n            uint256[] memory result = new uint256[](tokenCount);\n            uint256 total = totalSupply();\n            uint256 resultIndex = 0;\n            uint256 id;\n            for (id = 1; id <= total; id++) {\n                if (tokenIndexToOwner[id] == _owner) {\n                    result[resultIndex] = id;\n                    resultIndex++;\n                }\n            }\n            return result;\n        }\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

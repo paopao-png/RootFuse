@@ -1,0 +1,64 @@
+{
+  "solc_version": "0.4.25",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _receiver, uint256 _amount)\n    public\n    returns (bool success)\n    {\n        require(transferCheck(msg.sender, _receiver, _amount));\n        balances[msg.sender] = balances[msg.sender].sub(_amount);\n        balances[_receiver] = balances[_receiver].add(_amount);\n        emit Transfer(msg.sender, _receiver, _amount);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "bool        public  tokenIsFrozen;",
+      "mapping (address => uint256)                        public balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transferCheck",
+        "code": "function transferCheck(address _sender, address _receiver, uint256 _amount)\n    private\n    constant\n    returns (bool success)\n    {\n        require(!tokenIsFrozen);\n        require(_amount > 0);\n        require(_receiver != address(0));\n        require(balances[_sender].sub(_amount) >= 0);\n        require(balances[_receiver].add(_amount) > 0);\n        require(balances[_receiver].add(_amount) > balances[_receiver]);\n        return true;\n    }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "AirDropper",
+        "code": "function AirDropper(address[] _to, uint256[] _value) public onlyOwner returns (bool) {\n        require(_to.length > 0);\n        require(_to.length == _value.length);\n\n        for (uint i = 0; i < _to.length; i++) {\n            if (transfer(_to[i], _value[i]) == false) {\n                return false;\n            }\n        }\n        return true;\n    }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=complete_safemath; code=`balances[msg.sender] = balances[msg.sender].sub(_amount);`; reason=余额扣减通过 SafeMath 风格的 sub 执行，覆盖了该下溢风险算术。",
+        "scope=transfer; operation=complete_safemath; code=`balances[_receiver] = balances[_receiver].add(_amount);`; reason=余额增加通过 SafeMath 风格的 add 执行，覆盖了该溢出风险算术。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

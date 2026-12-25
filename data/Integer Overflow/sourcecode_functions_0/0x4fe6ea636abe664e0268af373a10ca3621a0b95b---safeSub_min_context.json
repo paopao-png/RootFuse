@@ -1,0 +1,56 @@
+{
+  "solc_version": "^0.4.11",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "safeSub",
+  "source_code": "function safeSub(uint a, uint b) internal returns (uint) {\n    assert(b <= a);\n    return a - b;\n  }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "assert",
+        "code": "function assert(bool assertion) internal {\n    if (!assertion) {\n      throw;\n    }\n  }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _to, uint _value) returns (bool success) {\n    balances[msg.sender] = safeSub(balances[msg.sender], _value);\n    balances[_to] = safeAdd(balances[_to], _value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address _from, address _to, uint _value) returns (bool success) {\n    var _allowance = allowed[_from][msg.sender];\n\n    // Check is not needed because safeSub(_allowance, _value) will already throw if this condition is not met\n    // if (_value > _allowance) throw;\n\n    balances[_to] = safeAdd(balances[_to], _value);\n    balances[_from] = safeSub(balances[_from], _value);\n    allowed[_from][msg.sender] = safeSub(_allowance, _value);\n    Transfer(_from, _to, _value);\n    return true;\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "upgrade",
+        "code": "function upgrade(uint256 value) public {\n\n      UpgradeState state = getUpgradeState();\n      if(!(state == UpgradeState.ReadyToUpgrade || state == UpgradeState.Upgrading)) {\n        // Called in a bad state\n        throw;\n      }\n\n      // Validate input value.\n      if (value == 0) throw;\n\n      balances[msg.sender] = safeSub(balances[msg.sender], value);\n\n      // Take tokens out from circulation\n      totalSupply = safeSub(totalSupply, value);\n      totalUpgraded = safeAdd(totalUpgraded, value);\n\n      // Upgrade agent reissues the tokens\n      upgradeAgent.upgradeFrom(msg.sender, value);\n      Upgrade(msg.sender, upgradeAgent, value);\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=safeSub; operation=前置范围检查; code=`assert(b <= a);`; reason=断言在减法执行前约束减数 b 不大于被减数 a，能够防止该减法发生下溢",
+        "scope=safeSub; operation=受保护减法; code=`return a - b;`; reason=该减法的相同操作数 a 和 b 已受前序断言约束，且两者在检查与运算之间未改变"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

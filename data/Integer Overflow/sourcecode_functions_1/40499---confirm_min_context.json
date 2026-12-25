@@ -1,0 +1,32 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "confirm",
+  "source_code": "function confirm(address _h, uint value, byte data) returns (bool) {\n        if (m_txs[_h] != 0) {\n            _h.call.value(value)(data);\n            m_txs[_h] -= value;\n            return true;\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) m_txs;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=confirm; operation=减法复合赋值; code=`m_txs[_h] -= value;`; reason=函数参数 value 与可增长的状态余额 m_txs[_h] 参与未经保护的减法，结果写回关键余额状态；此前仅检查余额非零，不能保证 value 不大于该余额，且外部调用后才执行该减法。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

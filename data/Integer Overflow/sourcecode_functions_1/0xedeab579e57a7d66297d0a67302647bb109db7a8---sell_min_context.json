@@ -1,0 +1,75 @@
+{
+  "solc_version": "^0.4.20",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "sell",
+  "source_code": "function sell(uint256 _amountOfTokens)\n        onlyBagholders()\n        public\n    {\n        address _customerAddress = msg.sender;\n        require(_amountOfTokens <= tokenBalanceLedger_[_customerAddress]);\n        uint256 _tokens = _amountOfTokens;\n        uint256 _ethereum = tokensToEthereum_(_tokens);\n        uint256 _undividedDividends = SafeMath.div(SafeMath.mul(_ethereum, dividendFee_), 100);\n        uint256 _referralBonus = SafeMath.div(_undividedDividends, 2);\n        uint256 _dividends = SafeMath.sub(_undividedDividends, _referralBonus);\n        uint256 _taxedEthereum = SafeMath.sub(_ethereum, (_dividends));\n        address _referredBy = referralOf_[_customerAddress];\n        if(\n            _referredBy != 0x0000000000000000000000000000000000000000 &&\n            _referredBy != _customerAddress &&\n            tokenBalanceLedger_[_referredBy] >= stakingRequirement\n        ){\n            referralBalance_[_referredBy] = SafeMath.add(referralBalance_[_referredBy], (_referralBonus / 2));\n            address tier2 = referralOf_[_referredBy];\n            if (tier2 != 0x0000000000000000000000000000000000000000 && tokenBalanceLedger_[tier2] >= stakingRequirement) {\n                referralBalance_[tier2] = SafeMath.add(referralBalance_[tier2], (_referralBonus*30 / 100));\n                if (referralOf_[tier2] != 0x0000000000000000000000000000000000000000 && tokenBalanceLedger_[referralOf_[tier2]] >= stakingRequirement) {\n                    referralBalance_[referralOf_[tier2]] = SafeMath.add(referralBalance_[referralOf_[tier2]], (_referralBonus*20 / 100));\n                    }\n                else {\n                    _dividends = SafeMath.add(_dividends, (_referralBonus*20 / 100));\n                }\n            }\n            else {\n                _dividends = SafeMath.add(_dividends, (_referralBonus*50 / 100));\n            }\n        } else {\n            _dividends = SafeMath.add(_dividends, _referralBonus);\n        }\n        tokenSupply_ = SafeMath.sub(tokenSupply_, _tokens);\n        tokenBalanceLedger_[_customerAddress] = SafeMath.sub(tokenBalanceLedger_[_customerAddress], _tokens);\n        int256 _updatedPayouts = (int256) (profitPerShare_ * _tokens + (_taxedEthereum * magnitude));\n        payoutsTo_[_customerAddress] -= _updatedPayouts;\n        if (tokenSupply_ > 0) {\n            profitPerShare_ = SafeMath.add(profitPerShare_, (_dividends * magnitude) / tokenSupply_);\n        }\n        emit onTokenSell(_customerAddress, _tokens, _taxedEthereum);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint8 constant internal dividendFee_ = 20;",
+      "uint256 constant internal tokenPriceInitial_ = 0.0000001 ether;",
+      "uint256 constant internal tokenPriceIncremental_ = 0.00000001 ether;",
+      "uint256 constant internal magnitude = 2**64;",
+      "uint256 public stakingRequirement = 0;",
+      "mapping(address => uint256) internal tokenBalanceLedger_;",
+      "mapping(address => address) internal referralOf_;",
+      "mapping(address => uint256) internal referralBalance_;",
+      "mapping(address => int256) internal payoutsTo_;",
+      "uint256 internal tokenSupply_ = 0;",
+      "uint256 internal profitPerShare_;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyBagholders() {\n        require(myTokens() > 0);\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "tokensToEthereum_",
+        "code": "function tokensToEthereum_(uint256 _tokens)\n        internal\n        view\n        returns(uint256)\n    {\n\n        uint256 tokens_ = (_tokens + 1e18);\n        uint256 _tokenSupply = (tokenSupply_ + 1e18);\n        uint256 _etherReceived =\n        (\n            // underflow attempts BTFO\n            SafeMath.sub(\n                (\n                    (\n                        (\n                            tokenPriceInitial_ +(tokenPriceIncremental_ * (_tokenSupply/1e18))\n                        )-tokenPriceIncremental_\n                    )*(tokens_ - 1e18)\n                ),(tokenPriceIncremental_*((tokens_**2-tokens_)/1e18))/2\n            )\n        /1e18);\n        return _etherReceived;\n    }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "exit",
+        "code": "function exit()\n        public\n    {\n        // get token count for caller & sell them all\n        address _customerAddress = msg.sender;\n        uint256 _tokens = tokenBalanceLedger_[_customerAddress];\n        if(_tokens > 0) sell(_tokens);\n\n        // lambo delivery service\n        withdraw();\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=sell; operation=未保护乘法后写入推荐余额; code=`referralBalance_[tier2] = SafeMath.add(referralBalance_[tier2], (_referralBonus*30 / 100));`; reason=_referralBonus 可由参数 _amountOfTokens 经金额计算导出，乘法 _referralBonus*30 未被 SafeMath 覆盖，结果流入 referralBalance_ 状态写入",
+        "scope=sell; operation=未保护乘法后更新每股分红; code=`profitPerShare_ = SafeMath.add(profitPerShare_, (_dividends * magnitude) / tokenSupply_);`; reason=_dividends 随卖出参数及状态计算，_dividends * magnitude 是未保护的原始乘法，结果用于关键的 profitPerShare_ 状态写入",
+        "scope=sell; operation=未保护乘法和加法后更新付款记录; code=`int256 _updatedPayouts = (int256) (profitPerShare_ * _tokens + (_taxedEthereum * magnitude));`; reason=_tokens 源自函数参数且 profitPerShare_、_taxedEthereum 为可增长或金额相关状态值，原始乘法及加法未受保护，并且其结果随后用于付款记录更新",
+        "scope=sell; operation=付款状态复合减法; code=`payoutsTo_[_customerAddress] -= _updatedPayouts;`; reason=由未保护金额算术得到的 _updatedPayouts 被用于 payoutsTo_ 这一关键付款状态写入"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=sell; operation=complete_safemath; code=`uint256 _undividedDividends = SafeMath.div(SafeMath.mul(_ethereum, dividendFee_), 100);`; reason=该表达式中的可能溢出乘法和除法均由 SafeMath.mul 与 SafeMath.div 覆盖",
+        "scope=sell; operation=valid_precondition_range_check; code=`require(_amountOfTokens <= tokenBalanceLedger_[_customerAddress]);`; reason=在余额扣减前约束了卖出数量不超过同一客户的代币余额",
+        "scope=sell; operation=valid_precondition_range_check; code=`uint256 _tokens = _amountOfTokens;`; reason=_tokens 在前置检查后直接由已检查的 _amountOfTokens 赋值，相关操作数未发生改变",
+        "scope=sell; operation=valid_precondition_range_check; code=`tokenBalanceLedger_[_customerAddress] = SafeMath.sub(tokenBalanceLedger_[_customerAddress], _tokens);`; reason=该减法使用与前置检查相同客户余额及由已检查参数直接赋值的 _tokens，且 SafeMath.sub 也提供完整减法保护",
+        "scope=sell; operation=complete_safemath; code=`tokenSupply_ = SafeMath.sub(tokenSupply_, _tokens);`; reason=供应量减法由 SafeMath.sub 完整覆盖，可在发生下溢时阻止回绕"
+      ],
+      "subtypes": [
+        "complete_safemath",
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

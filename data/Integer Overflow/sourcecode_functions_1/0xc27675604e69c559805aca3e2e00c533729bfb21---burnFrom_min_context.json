@@ -1,0 +1,48 @@
+{
+  "solc_version": "^0.4.16",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "burnFrom",
+  "source_code": "function burnFrom(address _from, uint256 _value) public returns (bool success) {\n        require(balanceOf[_from] >= _value);\n        require(_value <= allowance[_from][msg.sender]);\n        balanceOf[_from] -= _value;\n        allowance[_from][msg.sender] -= _value;\n        totalSupply -= _value;\n        Burn(_from, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public totalSupply = 10000000000 * (10 ** 18);",
+      "mapping (address => uint256) public balanceOf;",
+      "mapping (address => mapping (address => uint256)) public allowance;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=burnFrom; operation=减法复合赋值; code=`totalSupply -= _value;`; reason=函数参数 `_value` 参与未受对应供应量范围检查保护的减法，并将结果写入关键供应量状态变量 `totalSupply`"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=burnFrom; operation=运算前范围检查; code=`require(balanceOf[_from] >= _value);`; reason=该检查以同一余额被减数 `balanceOf[_from]` 和同一减数 `_value` 证明后续减法不会下溢",
+        "scope=burnFrom; operation=受保护减法; code=`balanceOf[_from] -= _value;`; reason=该减法执行前已存在对应的余额不少于减数检查，且相关操作数在检查后未改变",
+        "scope=burnFrom; operation=运算前范围检查; code=`require(_value <= allowance[_from][msg.sender]);`; reason=该检查以同一授权额度被减数 `allowance[_from][msg.sender]` 和同一减数 `_value` 证明后续减法不会下溢",
+        "scope=burnFrom; operation=受保护减法; code=`allowance[_from][msg.sender] -= _value;`; reason=该减法执行前已存在对应的授权额度不少于减数检查，且相关操作数在检查后未改变"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

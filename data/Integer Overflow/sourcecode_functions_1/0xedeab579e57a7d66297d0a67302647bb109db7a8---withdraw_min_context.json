@@ -1,0 +1,62 @@
+{
+  "solc_version": "^0.4.20",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "withdraw",
+  "source_code": "function withdraw()\n        onlyStronghands()\n        public\n    {\n        address _customerAddress = msg.sender;\n        uint256 _dividends = myDividends(false);\n        payoutsTo_[_customerAddress] +=  (int256) (_dividends * magnitude);\n        _dividends += referralBalance_[_customerAddress];\n        referralBalance_[_customerAddress] = 0;\n        _customerAddress.transfer(_dividends);\n        emit onWithdraw(_customerAddress, _dividends);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 constant internal magnitude = 2**64;",
+      "mapping(address => uint256) internal tokenBalanceLedger_;",
+      "mapping(address => uint256) internal referralBalance_;",
+      "mapping(address => int256) internal payoutsTo_;",
+      "uint256 internal profitPerShare_;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyStronghands() {\n        require(myDividends(true) > 0);\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "myDividends",
+        "code": "function myDividends(bool _includeReferralBonus)\n        public\n        view\n        returns(uint256)\n    {\n        address _customerAddress = msg.sender;\n        return _includeReferralBonus ? dividendsOf(_customerAddress) + referralBalance_[_customerAddress] : dividendsOf(_customerAddress) ;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "dividendsOf",
+        "code": "function dividendsOf(address _customerAddress)\n        view\n        public\n        returns(uint256)\n    {\n        return (uint256) ((int256)(profitPerShare_ * tokenBalanceLedger_[_customerAddress]) - payoutsTo_[_customerAddress]) / magnitude;\n    }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "exit",
+        "code": "function exit()\n        public\n    {\n        // get token count for caller & sell them all\n        address _customerAddress = msg.sender;\n        uint256 _tokens = tokenBalanceLedger_[_customerAddress];\n        if(_tokens > 0) sell(_tokens);\n\n        // lambo delivery service\n        withdraw();\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _toAddress, uint256 _amountOfTokens)\n        onlyBagholders()\n        public\n        returns(bool)\n    {\n        // setup\n        address _customerAddress = msg.sender;\n\n        // make sure we have the requested tokens\n        require(_amountOfTokens <= tokenBalanceLedger_[_customerAddress]);\n\n        // withdraw all outstanding dividends first\n        if(myDividends(true) > 0) withdraw();\n\n        // exchange tokens\n        tokenBalanceLedger_[_customerAddress] = SafeMath.sub(tokenBalanceLedger_[_customerAddress], _amountOfTokens);\n        tokenBalanceLedger_[_toAddress] = SafeMath.add(tokenBalanceLedger_[_toAddress], _amountOfTokens);\n\n        // update dividend trackers\n        payoutsTo_[_customerAddress] -= (int256) (profitPerShare_ * _amountOfTokens);\n        payoutsTo_[_toAddress] += (int256) (profitPerShare_ * _amountOfTokens);\n\n        // fire event\n        emit Transfer(_customerAddress, _toAddress, _amountOfTokens);\n\n        // ERC20\n        return true;\n\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdraw; operation=乘法、窄化转换与复合加法; code=`payoutsTo_[_customerAddress] +=  (int256) (_dividends * magnitude);`; reason=_dividends 由当前合约调用 myDividends(false) 得到且其调用链涉及可增长的状态数据，未受保护的乘法结果经 int256 转换后参与复合加法并写入关键的 payoutsTo_ 状态映射",
+        "scope=withdraw; operation=复合加法; code=`_dividends += referralBalance_[_customerAddress];`; reason=可增长的 referralBalance_ 状态值参与未受保护的加法，结果成为 _dividends",
+        "scope=withdraw; operation=转账金额; code=`_customerAddress.transfer(_dividends);`; reason=_dividends 作为前述未受保护加法的结果被用作向用户转账的金额"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

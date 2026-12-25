@@ -1,0 +1,39 @@
+{
+  "solc_version": "^0.4.19",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "activate",
+  "source_code": "function activate(bool icoSuccessful) onlyOwner() external returns (bool)\n\t{\n\t\trequire(!isActive);\n        startDate = now;\n\t\tisActive = true;\n\t\towner = 0x00;\n        if (icoSuccessful)\n        {\n            isSuccessfulIco = true;\n            totalSupply += totalSupplyOnIco;\n            Activate(true);\n        }\n        else\n        {\n            Activate(false);\n        }\n        return true;\n\t}",
+  "min_context": {
+    "state_variables": [
+      "uint public totalSupply;",
+      "uint public totalSupplyOnIco;",
+      "uint public startDate;",
+      "bool public isActive = false;",
+      "bool public isSuccessfulIco = false;",
+      "address public owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner\n\t{\n        require(msg.sender == owner);\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=activate; operation=+=; code=`totalSupply += totalSupplyOnIco;`; reason=状态变量 totalSupply 与 totalSupplyOnIco 参与未受 SafeMath、运算前范围检查或 Solidity 0.8+ 默认检查保护的加法，结果直接写入关键供应量状态 totalSupply。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,65 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "purchase",
+  "source_code": "function purchase(uint256 _tokenId) public payable {\n    address oldOwner = collectibleIndexToOwner[_tokenId];\n    address newOwner = msg.sender;\n    uint256 sellingPrice = collectibleIndexToPrice[_tokenId];\n    if (sellingPrice == 0) {\n      sellingPrice = startingPrice;\n      _createCollectible(_tokenId, sellingPrice);\n    }\n    require(_addressNotNull(newOwner));\n    require(msg.value >= sellingPrice);\n    uint256 payment = uint256(SafeMath.div(SafeMath.mul(sellingPrice, 94), 100));\n    uint256 purchaseExcess = SafeMath.sub(msg.value, sellingPrice);\n    if (sellingPrice < firstStepLimit) {\n      collectibleIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 200), 94);\n    } else if (sellingPrice < secondStepLimit) {\n      collectibleIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 120), 94);\n    } else {\n      collectibleIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 115), 94);\n    }\n    _transfer(oldOwner, newOwner, _tokenId);\n    TokenSold(_tokenId, sellingPrice, collectibleIndexToPrice[_tokenId], oldOwner, newOwner);\n    if (oldOwner != address(this) && oldOwner != address(0)) {\n      oldOwner.transfer(payment);\n    }\n    msg.sender.transfer(purchaseExcess);\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint256 private startingPrice = 0.001 ether;",
+      "uint256 private firstStepLimit =  0.053613 ether;",
+      "uint256 private secondStepLimit = 0.564957 ether;",
+      "mapping (uint256 => address) public collectibleIndexToOwner;",
+      "mapping (address => uint256) private ownershipTokenCount;",
+      "mapping (uint256 => address) public collectibleIndexToApproved;",
+      "mapping (uint256 => uint256) private collectibleIndexToPrice;",
+      "uint256 public totalSupply;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_createCollectible",
+        "code": "function _createCollectible(uint256 tokenId, uint256 _price) private {\n    collectibleIndexToPrice[tokenId] = _price;\n    totalSupply++;\n    Birth(tokenId, _price, totalSupply);\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_addressNotNull",
+        "code": "function _addressNotNull(address _to) private pure returns (bool) {\n    return _to != address(0);\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_transfer",
+        "code": "function _transfer(address _from, address _to, uint256 _tokenId) private {\n    // Since the number of collectibles is capped to 2^32 we can't overflow this\n    ownershipTokenCount[_to]++;\n    //transfer ownership\n    collectibleIndexToOwner[_tokenId] = _to;\n\n    // When creating new collectibles _from is 0x0, but we can't account that address.\n    if (_from != address(0)) {\n      ownershipTokenCount[_from]--;\n      // clear any previously approved ownership exchange\n      delete collectibleIndexToApproved[_tokenId];\n    }\n\n    // Emit the transfer event.\n    Transfer(_from, _to, _tokenId);\n  }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=purchase; operation=complete_safemath; code=`uint256 payment = uint256(SafeMath.div(SafeMath.mul(sellingPrice, 94), 100));`; reason=支付金额中的乘法和除法均通过 SafeMath 风格调用完成，乘法结果用于后续支付金额",
+        "scope=purchase; operation=complete_safemath; code=`uint256 purchaseExcess = SafeMath.sub(msg.value, sellingPrice);`; reason=退款金额的减法通过 SafeMath.sub 完成，结果用于向调用者转账",
+        "scope=purchase; operation=valid_precondition_range_check; code=`require(msg.value >= sellingPrice);`; reason=该前置条件约束了同一被减数 msg.value 与减数 sellingPrice，保证后续退款减法不会下溢",
+        "scope=purchase; operation=valid_precondition_range_check; code=`uint256 purchaseExcess = SafeMath.sub(msg.value, sellingPrice);`; reason=该减法使用了此前范围检查中的相同操作数，且检查与运算之间未改变这两个操作数",
+        "scope=purchase; operation=complete_safemath; code=`collectibleIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 200), 94);`; reason=价格状态写入所依赖的乘法和除法均通过 SafeMath 风格调用完成",
+        "scope=purchase; operation=complete_safemath; code=`collectibleIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 120), 94);`; reason=价格状态写入所依赖的乘法和除法均通过 SafeMath 风格调用完成",
+        "scope=purchase; operation=complete_safemath; code=`collectibleIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 115), 94);`; reason=价格状态写入所依赖的乘法和除法均通过 SafeMath 风格调用完成"
+      ],
+      "subtypes": [
+        "complete_safemath",
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

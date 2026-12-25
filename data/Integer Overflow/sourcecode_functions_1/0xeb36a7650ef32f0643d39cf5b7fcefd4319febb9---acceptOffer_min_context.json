@@ -1,0 +1,123 @@
+{
+  "solc_version": "^0.4.20",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "acceptOffer",
+  "source_code": "function acceptOffer(address _investor, uint _offerNumber) public sealed onlyOperator {\n        require(offers[_investor][_offerNumber].etherAmount > 0);\n        require(offers[_investor][_offerNumber].accepted != true);\n        offers[_investor][_offerNumber].accepted = true;\n        uint  _etherAmount = offers[_investor][_offerNumber].etherAmount;\n        uint _tokenAmount = offers[_investor][_offerNumber].tokenAmount;\n        require(token.balanceOf(address(this)) >= promisedTokens + _tokenAmount);\n        if (commissionOnInvestmentEth > 0 || commissionOnInvestmentJot > 0) {\n            uint etherCommission = _etherAmount.mul(commissionOnInvestmentEth).div(100);\n            uint jotCommission = _etherAmount.mul(commissionOnInvestmentJot).div(100);\n            _etherAmount = _etherAmount.sub(etherCommission).sub(jotCommission);\n            offers[_investor][_offerNumber].etherAmount = _etherAmount;\n            etherAllowance += etherCommission;\n            jotAllowance += jotCommission;\n        }\n        assignPartition(_investor, _etherAmount, _tokenAmount);\n        if (!(deals[_investor].sumEther > 0)) dealsList.push(_investor);\n        if (tokenReleaseAtStart == true) {\n            deals[_investor].tokenAllowance = _tokenAmount;\n        }\n        deals[_investor].sumEther += _etherAmount;\n        deals[_investor].sumToken += _tokenAmount;\n    \tpromisedTokens += _tokenAmount;\n    \traisedEther += _etherAmount;\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public juryOperator;",
+      "address public operator;",
+      "Token public token;",
+      "Milestone[] public milestones;",
+      "uint public currentMilestone;",
+      "uint public sealTimestamp;",
+      "mapping(address => Investor) public deals;",
+      "address[] public dealsList;",
+      "mapping(address => mapping(uint => Deal)) public offers;",
+      "uint public commissionOnInvestmentEth;",
+      "uint public commissionOnInvestmentJot;",
+      "uint public etherAllowance;",
+      "uint public jotAllowance;",
+      "uint public totalEther;",
+      "uint public totalToken;",
+      "uint public promisedTokens;",
+      "uint public raisedEther;",
+      "bool public tokenReleaseAtStart;",
+      "mapping(address => uint[]) public etherPartition;",
+      "mapping(address => uint[]) public tokenPartition;",
+      "mapping (address => uint) balances;"
+    ],
+    "structs": [
+      "struct Milestone {\n        uint etherAmount; //how many Ether is needed for this milestone\n        uint tokenAmount; //how many tokens releases this milestone\n        uint startTime; //real time when milestone has started, set upon start\n        uint finishTime; //real time when milestone has finished, set upon finish\n        uint duration; //assumed duration for milestone implementation, set upon milestone creation\n        string description;\n        string result;\n    }",
+      "struct Investor {\n        bool disputing;\n        uint tokenAllowance;\n        uint etherUsed;\n        uint sumEther;\n        uint sumToken;\n        bool verdictForProject;\n        bool verdictForInvestor;\n        uint numberOfDeals;\n    }",
+      "struct Deal {\n        address investor;\n        uint etherAmount;\n        uint tokenAmount;\n        bool accepted;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOperator() {\n        require(msg.sender == operator || msg.sender == juryOperator);\n        _;\n    }",
+      "modifier sealed() {\n        require(sealTimestamp != 0);\n        /* require(now > sealTimestamp); */\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "assignPartition",
+        "code": "function assignPartition(address _investor, uint _etherAmount, uint _tokenAmount) internal {\n        uint milestoneEtherAmount; //How much Ether does investor send for a milestone\n\t\tuint milestoneTokenAmount; //How many Tokens does investor receive for a milestone\n\t\tuint milestoneEtherTarget; //How much TOTAL Ether a milestone needs\n\t\tuint milestoneTokenTarget; //How many TOTAL tokens a milestone releases\n\t\tuint totalEtherInvestment;\n\t\tuint totalTokenInvestment;\n        for(uint i=currentMilestone; i<milestones.length; i++) {\n\t\t\tmilestoneEtherTarget = milestones[i].etherAmount;\n            milestoneTokenTarget = milestones[i].tokenAmount;\n\t\t\tmilestoneEtherAmount = _etherAmount.mul(milestoneEtherTarget).div(totalEther);\n\t\t\tmilestoneTokenAmount = _tokenAmount.mul(milestoneTokenTarget).div(totalToken);\n\t\t\ttotalEtherInvestment = totalEtherInvestment.add(milestoneEtherAmount); //used to prevent rounding errors\n\t\t\ttotalTokenInvestment = totalTokenInvestment.add(milestoneTokenAmount); //used to prevent rounding errors\n            if (deals[_investor].sumEther > 0) {\n                etherPartition[_investor][i] += milestoneEtherAmount;\n    \t\t\ttokenPartition[_investor][i] += milestoneTokenAmount;\n            } else {\n                etherPartition[_investor].push(milestoneEtherAmount);\n    \t\t\ttokenPartition[_investor].push(milestoneTokenAmount);\n            }\n\n\t\t}\n        /* roundingErrors += _etherAmount - totalEtherInvestment; */\n\t\tetherPartition[_investor][currentMilestone] += _etherAmount - totalEtherInvestment; //rounding error is added to the first milestone\n\t\ttokenPartition[_investor][currentMilestone] += _tokenAmount - totalTokenInvestment; //rounding error is added to the first milestone\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "balanceOf",
+        "code": "function balanceOf(address _owner) public view returns (uint balance) {\n        return balances[_owner];\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "div",
+        "code": "function div(uint256 a, uint256 b) internal  pure returns (uint256) {\n    uint256 c = a / b;\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal  pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure  returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=acceptOffer; operation=加法复合赋值; code=`etherAllowance += etherCommission;`; reason=佣金金额参与未受保护的加法并写入额度状态变量 etherAllowance。",
+        "scope=acceptOffer; operation=加法复合赋值; code=`jotAllowance += jotCommission;`; reason=佣金金额参与未受保护的加法并写入额度状态变量 jotAllowance。",
+        "scope=acceptOffer; operation=加法复合赋值; code=`deals[_investor].sumEther += _etherAmount;`; reason=报价中取得并经佣金计算的金额参与未受保护的加法并写入投资人累计金额状态。",
+        "scope=acceptOffer; operation=加法复合赋值; code=`deals[_investor].sumToken += _tokenAmount;`; reason=报价状态中的代币金额参与未受保护的加法并写入投资人累计代币状态。",
+        "scope=acceptOffer; operation=加法复合赋值; code=`promisedTokens += _tokenAmount;`; reason=报价状态中的代币金额参与未受保护的加法并写入承诺代币总量状态。",
+        "scope=acceptOffer; operation=加法复合赋值; code=`raisedEther += _etherAmount;`; reason=报价中取得并经佣金计算的金额参与未受保护的加法并写入募集金额总量状态。"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=acceptOffer; operation=条件中的原始加法; code=`require(token.balanceOf(address(this)) >= promisedTokens + _tokenAmount);`; reason=promisedTokens 与报价代币金额的未保护加法直接位于 require 比较条件中，回绕后的结果会参与余额边界判断。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=acceptOffer; operation=SafeMath 乘除法; code=`uint etherCommission = _etherAmount.mul(commissionOnInvestmentEth).div(100);`; reason=该佣金计算中的可溢出乘法由 SafeMath 的 mul 覆盖，后续除法也使用 SafeMath 风格的 div。",
+        "scope=acceptOffer; operation=SafeMath 乘除法; code=`uint jotCommission = _etherAmount.mul(commissionOnInvestmentJot).div(100);`; reason=该佣金计算中的可溢出乘法由 SafeMath 的 mul 覆盖，后续除法也使用 SafeMath 风格的 div。",
+        "scope=acceptOffer; operation=SafeMath 连续减法; code=`_etherAmount = _etherAmount.sub(etherCommission).sub(jotCommission);`; reason=该金额调整表达式中的两次可能下溢的减法均由 SafeMath 的 sub 覆盖。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

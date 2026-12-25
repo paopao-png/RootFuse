@@ -1,0 +1,1 @@
+UsersNumber is a constant read-only function that returns the current length of the state array `ListOfUsers`, which stores addresses. Its output depends entirely on the array’s existing state at call time, and the function performs no arithmetic beyond reading Solidity’s built-in array length, makes no external calls, transfers no assets, and does not modify contract storage.

@@ -1,0 +1,37 @@
+{
+  "solc_version": "^0.4.13",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "distributeToken",
+  "source_code": "function distributeToken(address[] addresses, uint256 _value) onlyOwner {\n     for (uint i = 0; i < addresses.length; i++) {\n         balances[owner] -= _value * 10**8;\n         balances[addresses[i]] += _value * 10**8;\n         Transfer(owner, addresses[i], _value * 10**8);\n     }\n}",
+  "min_context": {
+    "state_variables": [
+      "address public owner;",
+      "mapping(address => uint256) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=distributeToken; operation=乘法及减法复合赋值; code=`balances[owner] -= _value * 10**8;`; reason=函数参数_value参与未经保护的乘法，结果用于关键余额状态balances[owner]的减法写入，可能发生乘法溢出或余额下溢",
+        "scope=distributeToken; operation=乘法及加法复合赋值; code=`balances[addresses[i]] += _value * 10**8;`; reason=函数参数_value参与未经保护的乘法，结果用于关键余额状态balances[addresses[i]]的加法写入，可能发生乘法溢出或余额加法溢出",
+        "scope=distributeToken; operation=乘法及转账金额; code=`Transfer(owner, addresses[i], _value * 10**8);`; reason=函数参数_value参与未经保护的乘法，计算结果作为Transfer调用中的金额参数使用"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

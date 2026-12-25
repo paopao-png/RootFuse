@@ -1,0 +1,37 @@
+{
+  "solc_version": "^0.4.25",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "withdrawAmount",
+  "source_code": "function withdrawAmount(uint256 amount) public {\n        require(amount > 0);\n        require(softCapReached);\n        uint256 value = refBalance[msg.sender];\n        require(value >= amount);\n        refBalance[msg.sender] = value-amount;\n        msg.sender.transfer(amount);\n        emit OnWithdraw(msg.sender, amount, now);\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public refBalance;",
+      "bool public softCapReached = false;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdrawAmount; operation=前置范围检查; code=`require(value >= amount);`; reason=该检查在减法前约束同一被减数value不小于同一减数amount",
+        "scope=withdrawAmount; operation=受保护的减法; code=`refBalance[msg.sender] = value-amount;`; reason=该减法使用的value和amount未在前置检查后发生改变，前置检查足以防止下溢"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

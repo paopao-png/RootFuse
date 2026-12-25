@@ -1,0 +1,51 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "updateOffer",
+  "source_code": "function updateOffer(uint256 _tokenId) external payable whenNotFrozen {\n        Offer storage offer = tokenIdToOffer[_tokenId];\n        uint256 expiresAt = uint256(offer.expiresAt);\n        require(_offerExists(expiresAt), \"offer to update must exist\");\n        require(_isOfferActive(expiresAt), \"offer to update must not be expired\");\n        require(msg.sender == offer.bidder, \"caller must be bidder of offer to be updated\");\n        uint256 newExpiresAt = now + globalDuration;\n        if (msg.value > 0) {\n            offer.total += uint128(msg.value);\n        }\n        offer.expiresAt = uint64(newExpiresAt);\n        emit OfferUpdated(_tokenId, msg.sender, newExpiresAt, msg.value);\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (uint256 => Offer) public tokenIdToOffer;",
+      "uint256 public globalDuration;",
+      "bool public frozen = false;"
+    ],
+    "structs": [
+      "struct Offer {\n        // Time when offer expires\n        uint64 expiresAt;\n        // Bidder The creator of the offer\n        address bidder;\n        // Offer cut in basis points, which ranges from 0-10000.\n        // It's the cut that CFO takes when the offer is successfully accepted by the owner.\n        // This is stored in the offer struct so that it won't be changed if COO updates\n        // the `offerCut` for new offers.\n        uint16 offerCut;\n        // Total value (in wei) a bidder sent in msg.value to create the offer\n        uint128 total;\n        // Fee (in wei) that CFO takes when the offer is expired or overbid.\n        // This is stored in the offer struct so that it won't be changed if COO updates\n        // the `unsuccessfulFee` for new offers.\n        uint128 unsuccessfulFee;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier whenNotFrozen() {\n        require(!frozen, \"contract needs to not be frozen\");\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_offerExists",
+        "code": "function _offerExists(uint256 _expiresAt) internal pure returns (bool) {\n        return _expiresAt > 0;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_isOfferActive",
+        "code": "function _isOfferActive(uint256 _expiresAt) internal view returns (bool) {\n        return now < _expiresAt;\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=updateOffer; operation=加法及窄化转换; code=`offer.total += uint128(msg.value);`; reason=外部可控的msg.value先被窄化为uint128，再参与对报价累计金额offer.total的复合加法写入；该函数源码中未见对此转换或加法的完整SafeMath保护、有效运算前范围检查或0.8+编译器默认检查",
+        "scope=updateOffer; operation=加法; code=`uint256 newExpiresAt = now + globalDuration;`; reason=时间戳now与可变状态globalDuration参与原始加法，结果随后用于报价到期时间这一关键状态更新；源码中未见该加法的完整SafeMath保护或有效运算前范围检查",
+        "scope=updateOffer; operation=窄化转换; code=`offer.expiresAt = uint64(newExpiresAt);`; reason=加法结果newExpiresAt被不安全地窄化为uint64后写入报价到期时间offer.expiresAt，可能丢失高位并影响关键状态值"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

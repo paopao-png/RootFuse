@@ -1,0 +1,28 @@
+{
+  "solc_version": "0.4.25",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "oraclize_getNetworkName",
+  "source_code": "function oraclize_getNetworkName() internal view returns (string) {\n        return oraclize_network_name;\n    }",
+  "min_context": {
+    "state_variables": [
+      "string oraclize_network_name;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "oraclize_randomDS_proofVerify__returnCode",
+        "code": "function oraclize_randomDS_proofVerify__returnCode(bytes32 _queryId, string _result, bytes _proof) internal returns (uint8){\n        // Step 1: the prefix has to match 'LP\\x01' (Ledger Proof version 1)\n        if ((_proof[0] != \"L\")||(_proof[1] != \"P\")||(_proof[2] != 1)) return 1;\n\n        bool proofVerified = oraclize_randomDS_proofVerify__main(_proof, _queryId, bytes(_result), oraclize_getNetworkName());\n        if (proofVerified == false) return 2;\n\n        return 0;\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

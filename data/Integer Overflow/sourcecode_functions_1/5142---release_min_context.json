@@ -1,0 +1,35 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "release",
+  "source_code": "function release() public returns (uint256){\n        uint256 chunksNeeded = block.timestamp - cliffPeriod;\n        if (chunksNeeded > 10) {\n            chunksNeeded = 10;\n        }\n        chunksAlreadyVested = chunksNeeded;\n        return chunksAlreadyVested;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public cliffPeriod;",
+      "uint256 public chunksAlreadyVested;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=release; operation=减法及状态写入; code=`uint256 chunksNeeded = block.timestamp - cliffPeriod;`; reason=区块时间戳与可变状态变量参与未受保护的减法，旧版编译器约束不保证默认下溢检查",
+        "scope=release; operation=关键状态写入; code=`chunksAlreadyVested = chunksNeeded;`; reason=上述减法结果被写入归属进度状态变量",
+        "scope=release; operation=返回金额相关数值; code=`return chunksAlreadyVested;`; reason=归属进度状态变量被作为函数返回值返回"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

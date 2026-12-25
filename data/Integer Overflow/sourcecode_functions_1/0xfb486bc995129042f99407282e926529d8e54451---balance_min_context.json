@@ -1,0 +1,63 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "balance",
+  "source_code": "function balance() internal constant returns (uint256 amount) {\n\t\treturn contractBalance - msg.value;\n\t}",
+  "min_context": {
+    "state_variables": [
+      "uint256 public contractBalance;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "reserve",
+        "code": "function reserve() internal constant returns (uint256 amount) {\n\t\treturn sub(balance(),\n\t\t\t ((uint256) ((int256) (earningsPerToken * totalSupply) - totalPayouts) / scaleFactor));\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "reinvestDividends",
+        "code": "function reinvestDividends() public {\n\t\t// Retrieve the dividends associated with the address the request came from.\n\t\tvar balance = dividends(msg.sender);\n\t\t\n\t\t// Update the payouts array, incrementing the request address by `balance`.\n\t\t// Since this is essentially a shortcut to withdrawing and reinvesting, this step still holds.\n\t\tpayouts[msg.sender] += (int256) (balance * scaleFactor);\n\t\t\n\t\t// Increase the total amount that's been paid out to maintain invariance.\n\t\ttotalPayouts += (int256) (balance * scaleFactor);\n\t\t\n\t\t// Assign balance to a new variable.\n\t\tuint value_ = (uint) (balance);\n\t\t\n\t\t// If your dividends are worth less than 1 szabo, or more than a million Ether\n\t\t// (in which case, why are you even here), abort.\n\t\tif (value_ < 0.000001 ether || value_ > 1000000 ether)\n\t\t\trevert();\n\t\t\n\t\t// A temporary reserve variable used for calculating the reward the holder gets for buying tokens.\n\t\t// (Yes, the buyer receives a part of the distribution as well!)\n\t\tvar res = reserve() - balance;\n\n\t\t// 10% of the total Ether sent is used to pay existing holders.\n\t\tvar fee = div(value_, 10);\n\t\t\n\t\t// The amount of Ether used to purchase new tokens for the caller.\n\t\tvar numEther = value_ - fee;\n\t\t\n\t\t// The number of tokens which can be purchased for numEther.\n\t\tvar numTokens = calculateDividendTokens(numEther, balance);\n\t\t\n\t\t// The buyer fee, scaled by the scaleFactor variable.\n\t\tvar buyerFee = fee * scaleFactor;\n\t\t\n\t\t// Check that we have tokens in existence (this should always be true), or\n\t\t// else you're gonna have a bad time.\n\t\tif (totalSupply > 0) {\n\t\t\t// Compute the bonus co-efficient for all existing holders and the buyer.\n\t\t\t// The buyer receives part of the distribution for each token bought in the\n\t\t\t// same way they would have if they bought each token individually.\n\t\t\tvar bonusCoEff =\n\t\t\t    (scaleFactor - (res + numEther) * numTokens * scaleFactor / (totalSupply + numTokens) / numEther)\n\t\t\t    * (uint)(crr_d) / (uint)(crr_d-crr_n);\n\t\t\t\t\n\t\t\t// The total reward to be distributed amongst the masses is the fee (in Ether)\n\t\t\t// multiplied by the bonus co-efficient.\n\t\t\tvar holderReward = fee * bonusCoEff;\n\t\t\t\n\t\t\tbuyerFee -= holderReward;\n\n\t\t\t// Fee is distributed to all existing token holders before the new tokens are purchased.\n\t\t\t// rewardPerShare is the amount gained per token thanks to this buy-in.\n\t\t\tvar rewardPerShare = holderReward / totalSupply;\n\t\t\t\n\t\t\t// The Ether value per token is increased proportionally.\n\t\t\tearningsPerToken += rewardPerShare;\n\t\t}\n\t\t\n\t\t// Add the numTokens which were just created to the total supply. We're a crypto central bank!\n\t\ttotalSupply = add(totalSupply, numTokens);\n\t\t\n\t\t// Assign the tokens to the balance of the buyer.\n\t\ttokenBalance[msg.sender] = add(tokenBalance[msg.sender], numTokens);\n\t\t\n\t\t// Update the payout array so that the buyer cannot claim dividends on previous purchases.\n\t\t// Also include the fee paid for entering the scheme.\n\t\t// First we compute how much was just paid out to the buyer...\n\t\tvar payoutDiff  = (int256) ((earningsPerToken * numTokens) - buyerFee);\n\t\t\n\t\t// Then we update the payouts array for the buyer with this amount...\n\t\tpayouts[msg.sender] += payoutDiff;\n\t\t\n\t\t// And then we finally add it to the variable tracking the total amount spent to maintain invariance.\n\t\ttotalPayouts    += payoutDiff;\n\t\t\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "buy",
+        "code": "function buy() internal {\n\t\t// Any transaction of less than 1 szabo is likely to be worth less than the gas used to send it.\n\t\tif (msg.value < 0.000001 ether || msg.value > 1000000 ether)\n\t\t\trevert();\n\t\t\n\t\t// 10% of the total Ether sent is used to pay existing holders.\n\t\tvar fee = div(msg.value, 10);\n\t\t\n\t\t// The amount of Ether used to purchase new tokens for the caller.\n\t\tvar numEther = msg.value - fee;\n\t\t\n\t\t// The number of tokens which can be purchased for numEther.\n\t\tvar numTokens = getTokensForEther(numEther);\n\t\t\n\t\t// The buyer fee, scaled by the scaleFactor variable.\n\t\tvar buyerFee = fee * scaleFactor;\n\t\t\n\t\t// Check that we have tokens in existence (this should always be true), or\n\t\t// else you're gonna have a bad time.\n\t\tif (totalSupply > 0) {\n\t\t\t// Compute the bonus co-efficient for all existing holders and the buyer.\n\t\t\t// The buyer receives part of the distribution for each token bought in the\n\t\t\t// same way they would have if they bought each token individually.\n\t\t\tvar bonusCoEff =\n\t\t\t    (scaleFactor - (reserve() + numEther) * numTokens * scaleFactor / (totalSupply + numTokens) / numEther)\n\t\t\t    * (uint)(crr_d) / (uint)(crr_d-crr_n);\n\t\t\t\t\n\t\t\t// The total reward to be distributed amongst the masses is the fee (in Ether)\n\t\t\t// multiplied by the bonus co-efficient.\n\t\t\tvar holderReward = fee * bonusCoEff;\n\t\t\t\n\t\t\tbuyerFee -= holderReward;\n\n\t\t\t// Fee is distributed to all existing token holders before the new tokens are purchased.\n\t\t\t// rewardPerShare is the amount gained per token thanks to this buy-in.\n\t\t\tvar rewardPerShare = holderReward / totalSupply;\n\t\t\t\n\t\t\t// The Ether value per token is increased proportionally.\n\t\t\tearningsPerToken += rewardPerShare;\n\t\t\t\n\t\t}\n\n\t\t// Add the numTokens which were just created to the total supply. We're a crypto central bank!\n\t\ttotalSupply = add(totalSupply, numTokens);\n\n\t\t// Assign the tokens to the balance of the buyer.\n\t\ttokenBalance[msg.sender] = add(tokenBalance[msg.sender], numTokens);\n\n\t\t// Update the payout array so that the buyer cannot claim dividends on previous purchases.\n\t\t// Also include the fee paid for entering the scheme.\n\t\t// First we compute how much was just paid out to the buyer...\n\t\tvar payoutDiff = (int256) ((earningsPerToken * numTokens) - buyerFee);\n\t\t\n\t\t// Then we update the payouts array for the buyer with this amount...\n\t\tpayouts[msg.sender] += payoutDiff;\n\t\t\n\t\t// And then we finally add it to the variable tracking the total amount spent to maintain invariance.\n\t\ttotalPayouts    += payoutDiff;\n\t\t\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "getTokensForEther",
+        "code": "function getTokensForEther(uint256 ethervalue) public constant returns (uint256 tokens) {\n\t\treturn sub(fixedExp(fixedLog(reserve() + ethervalue)*crr_n/crr_d + price_coeff), totalSupply);\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "calculateDividendTokens",
+        "code": "function calculateDividendTokens(uint256 ethervalue, uint256 subvalue) public constant returns (uint256 tokens) {\n\t\treturn sub(fixedExp(fixedLog(reserve() - subvalue + ethervalue)*crr_n/crr_d + price_coeff), totalSupply);\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "getEtherForTokens",
+        "code": "function getEtherForTokens(uint256 tokens) public constant returns (uint256 ethervalue) {\n\t\t// How much reserve Ether do we have left in the contract?\n\t\tvar reserveAmount = reserve();\n\n\t\t// If you're the Highlander (or bagholder), you get The Prize. Everything left in the vault.\n\t\tif (tokens == totalSupply)\n\t\t\treturn reserveAmount;\n\n\t\t// If there would be excess Ether left after the transaction this is called within, return the Ether\n\t\t// corresponding to the equation in Dr Jochen Hoenicke's original Ponzi paper, which can be found\n\t\t// at https://test.jochen-hoenicke.de/eth/ponzitoken/ in the third equation, with the CRR numerator \n\t\t// and denominator altered to 1 and 2 respectively.\n\t\treturn sub(reserveAmount, fixedExp((fixedLog(totalSupply - tokens) - price_coeff) * crr_d/crr_n));\n\t}"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=balance; operation=减法; code=`return contractBalance - msg.value;`; reason=可增长的合约余额状态变量 contractBalance 与外部可控的 msg.value 进行未保护减法，结果直接作为 uint256 金额返回；^0.4.18 不提供 Solidity 0.8+ 默认算术检查，且目标函数中不存在对应的运算前下溢范围检查或完整 SafeMath 保护。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

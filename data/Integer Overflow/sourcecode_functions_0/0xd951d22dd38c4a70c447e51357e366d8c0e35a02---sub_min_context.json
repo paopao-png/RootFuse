@@ -1,0 +1,65 @@
+{
+  "solc_version": "^0.4.21",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "sub",
+  "source_code": "function sub(uint a, uint b) internal pure returns (uint) {\n        require(b <= a);\n        return a - b;\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _to, uint _value, bytes _data) public {\n        // sender must have enough tokens to transfer\n        require(balances[msg.sender] >= _value);\n\n        if(_to == address(this)) {\n            if(swap == false) {\n                // WARNING: if you transfer tokens back to the contract outside of the swap you will lose them\n                // use the exchange function to exchange for tokens with approved partner contracts\n                totalSupply = add(totalSupply, _value);\n                circulatingSupply = sub(circulatingSupply, _value);\n                if(circulatingSupply == 0) allSwapped = true;\n                tierTokens[maxTier] = add(tierTokens[maxTier], _value);\n                balances[msg.sender] = sub(balanceOf(msg.sender), _value);\n                Transfer(msg.sender, _to, _value);\n            }\n            else {\n                require(div(_value, 1 ether) > 0);   // whole tokens only in for swap\n                if(distributionCalculated = false) {\n                    calculateHeldTokenDistribution();\n                }\n                balances[msg.sender] = sub(balances[msg.sender], _value);\n                shareStoredTokens(msg.sender, div(_value, 1 ether));\n            }\n        }\n        else {\n            // WARNING: if you transfer tokens to a contract address they will be lost unless the contract\n            // has been designed to handle incoming/holding tokens in other contracts\n            balances[msg.sender] = sub(balanceOf(msg.sender), _value);\n            balances[_to] = add(balances[_to], _value);\n\n            Transfer(msg.sender, _to, _value);\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _to, uint _value) public {\n        // sender must have enough tokens to transfer\n        require(balances[msg.sender] >= _value);\n\n        if(_to == address(this)) {\n            if(swap == false) {\n                // WARNING: if you transfer tokens back to the contract outside of the swap you will lose them\n                // use the exchange function to exchange for tokens with approved partner contracts\n                totalSupply = add(totalSupply, _value);\n                circulatingSupply = sub(circulatingSupply, _value);\n                if(circulatingSupply == 0) allSwapped = true;\n                tierTokens[maxTier] = add(tierTokens[maxTier], _value);\n                balances[msg.sender] = sub(balanceOf(msg.sender), _value);\n                Transfer(msg.sender, _to, _value);\n            }\n            else {\n                if(distributionCalculated = false) {\n                    calculateHeldTokenDistribution();\n                }\n                balances[msg.sender] = sub(balances[msg.sender], _value);\n                shareStoredTokens(msg.sender, div(_value, 1 ether));\n            }\n        }\n        else {\n            // WARNING: if you transfer tokens to a contract address they will be lost unless the contract\n            // has been designed to handle incoming/holding tokens in other contracts\n            balances[msg.sender] = sub(balanceOf(msg.sender), _value);\n            balances[_to] = add(balances[_to], _value);\n\n            Transfer(msg.sender, _to, _value);\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "allocateTokens",
+        "code": "function allocateTokens(uint256 _submitted, address _recipient) internal {\n        uint256 _availableInTier = mul(tierTokens[tierLevel], costPerToken[tierLevel]);\n        uint256 _allocation = 0;\n\n        if(_submitted >= _availableInTier) {\n            _allocation = tierTokens[tierLevel];\n            tierTokens[tierLevel] = 0;\n            tierLevel++;\n            if(tierLevel > maxTier) {\n                swap = true;\n            }\n            _submitted = sub(_submitted, _availableInTier);\n        }\n        else {\n            uint256 stepOne = mul(_submitted, 1 ether);\n            uint256 stepTwo = div(stepOne, costPerToken[tierLevel]);\n            uint256 _tokens = stepTwo;\n            _allocation = add(_allocation, _tokens);\n            tierTokens[tierLevel] = sub(tierTokens[tierLevel], _tokens);\n            _submitted = sub(_submitted, _availableInTier);\n        }\n\n        // transfer tokens allocated so far to wallet address from contract\n        balances[_recipient] = add(balances[_recipient],_allocation);\n        circulatingSupply = add(circulatingSupply, _allocation);\n        totalSupply = sub(totalSupply, _allocation);\n\n        if((_submitted != 0) && (tierLevel <= maxTier)) {\n            allocateTokens(_submitted, _recipient);\n        }\n        else {\n            // emit transfer event\n            Transfer(this, _recipient, balances[_recipient]);\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "distributeMnyAfterSwap",
+        "code": "function distributeMnyAfterSwap(address _recipient, uint256 _tokens) public {\n        require(msg.sender == owner);\n        require(totalSupply <= _tokens);\n        balances[_recipient] = add(balances[_recipient], _tokens);\n        Transfer(this, _recipient, _tokens);\n        totalSupply = sub(totalSupply, _tokens);\n        circulatingSupply = add(circulatingSupply, _tokens);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "exchangeTokensFromOtherContract",
+        "code": "function exchangeTokensFromOtherContract(address _source, address _recipient, uint256 _sentTokens) public {\n\n        require(exchangeRates[msg.sender] > 0);\n        uint256 _exchanged = mul(_sentTokens, exchangeRates[_source]);\n\n        require(_exchanged <= mul(totalSupply, 1 ether));\n        allocateTokens(_exchanged, _recipient);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "convertTransferredTokensToMny",
+        "code": "function convertTransferredTokensToMny(uint256 _value, address _recipient, address _source, uint256 _originalAmount) public {\n        // allows tokens transferred in for exchange to be converted to MNY and distributed\n        // COE is able to interact directly with contract - other exchange partners cannot\n        require((msg.sender == owner) || (msg.sender == exchangeAdmin));\n        require(exchangeRates[_source] > 0);\n        maintainExternalContractTokenBalance(_source, _originalAmount);\n        allocateTokens(_value, _recipient);\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=sub; operation=valid_precondition_range_check; code=`require(b <= a);`; reason=在减法执行前约束减数 b 不大于同一被减数 a，足以防止该次无符号减法下溢",
+        "scope=sub; operation=protected subtraction; code=`return a - b;`; reason=该减法的两个操作数均受此前同一函数中的前置范围检查约束，且检查与运算之间未改变操作数"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

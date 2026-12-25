@@ -1,0 +1,1 @@
+The internal pure `sub` helper takes two unsigned integers and first enforces `b <= a` with an assertion before returning `a - b`. Because the same operands checked by the assertion are used immediately in the subtraction and no state or asset-dependent operation occurs between them, any call where `b` exceeds `a` reverts before an unsigned underflowed result can be produced.

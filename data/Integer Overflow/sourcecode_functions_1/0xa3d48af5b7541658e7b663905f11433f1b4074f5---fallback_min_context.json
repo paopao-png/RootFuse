@@ -1,0 +1,47 @@
+{
+  "solc_version": "^0.4.17",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "fallback",
+  "source_code": "function () payable public {\n        require(!saleClosed);\n        require(msg.value >= 1 finney);\n        uint256 amount = msg.value * 5000;\n        require(totalSupply + amount <= (500000000 * 10 ** uint256(decimals)));\n        totalSupply += amount;\n        balanceOf[msg.sender] += amount;\n        funds += msg.value;\n        Transfer(this, msg.sender, amount);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint8 public decimals = 18;",
+      "uint256 public totalSupply;",
+      "uint256 public funds = 0;",
+      "bool public saleClosed = false;",
+      "mapping (address => uint256) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=整数乘法; code=`uint256 amount = msg.value * 5000;`; reason=外部可控的 msg.value 参与未保护乘法，amount 随后用于供应量和余额的关键状态写入",
+        "scope=fallback; operation=关键状态加法写入; code=`totalSupply += amount;`; reason=可能由已回绕的 amount 参与未保护复合加法并写入 totalSupply",
+        "scope=fallback; operation=关键余额加法写入; code=`balanceOf[msg.sender] += amount;`; reason=可能由已回绕的 amount 参与未保护复合加法并写入用户余额",
+        "scope=fallback; operation=资金累计加法写入; code=`funds += msg.value;`; reason=外部可控的 msg.value 参与未保护复合加法并写入资金累计状态"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=边界条件中的原始整数算术; code=`require(totalSupply + amount <= (500000000 * 10 ** uint256(decimals)));`; reason=比较条件中直接包含未经保护的 totalSupply + amount，以及乘法和幂运算；其中 totalSupply + amount 的结果可能回绕后参与边界判断"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

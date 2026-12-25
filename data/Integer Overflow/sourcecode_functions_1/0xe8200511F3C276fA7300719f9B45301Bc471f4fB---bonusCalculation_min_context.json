@@ -1,0 +1,47 @@
+{
+  "solc_version": "^0.4.2",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "bonusCalculation",
+  "source_code": "function bonusCalculation(uint _nxcBought) returns(uint){\n        nxcBought = _nxcBought;\n        uint totalToPay = 0;\n        uint toAdd = 1;\n        while (toAdd != 0){\n            toAdd = recursiveCalculation();\n            totalToPay += toAdd;\n        }\n        return totalToPay;\n    }",
+  "min_context": {
+    "state_variables": [
+      "Bonus[] bonuses;",
+      "uint nxcBought;"
+    ],
+    "structs": [
+      "struct Bonus {\n        uint bonusInNxc;\n        uint step;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "recursiveCalculation",
+        "code": "function recursiveCalculation() internal returns(uint){\n        var i = 8;\n        while (i != 0 && bonuses[i].step > nxcBought) i--;\n        nxcBought -= bonuses[i].step;\n        return bonuses[i].bonusInNxc;\n    }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "payDiff",
+        "code": "function payDiff(address backer, uint totalNxcBought){\n        if (msg.sender != owner) throw;\n        if (paid[backer] == 0) paidAddress[paidAddress.length++] = msg.sender;\n        uint totalToPay = bonusCalculation(totalNxcBought);\n        if(totalToPay <= paid[backer]) throw;\n        totalToPay -= paid[backer];\n        if (!nexium.transfer(backer, totalToPay)) throw;\n        paid[backer] += totalToPay;\n        totalDistributed += totalToPay;\n        Paid(backer);\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=bonusCalculation; operation=加法复合赋值; code=`totalToPay += toAdd;`; reason=toAdd 来自内部计算返回值，该计算受参数赋值的状态 nxcBought 及 bonuses 状态数据影响；未见 SafeMath、运算前范围检查或 Solidity 0.8+ 默认检查，累加结果最终作为返回金额 `totalToPay` 返回。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

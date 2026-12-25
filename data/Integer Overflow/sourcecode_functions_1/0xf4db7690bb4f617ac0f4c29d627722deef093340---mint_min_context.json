@@ -1,0 +1,35 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "mint",
+  "source_code": "function mint(address _owner, uint256 _amount)\n        external\n    {\n        require(strongHands[_owner] == msg.sender);\n        tokenSupply+= _amount;\n        ownerToBalance[_owner]+= _amount;\n        emit MintToken(_owner, _amount);\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => address) public strongHands;",
+      "mapping (address => uint256) public ownerToBalance;",
+      "uint256 internal tokenSupply = 0;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=mint; operation=加法复合赋值; code=`tokenSupply+= _amount;`; reason=外部函数参数_amount参与未受保护的加法并写入关键供应量状态tokenSupply",
+        "scope=mint; operation=加法复合赋值; code=`ownerToBalance[_owner]+= _amount;`; reason=外部函数参数_amount参与未受保护的加法并写入用户余额状态ownerToBalance"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

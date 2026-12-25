@@ -1,0 +1,29 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "balanceOf",
+  "source_code": "function balanceOf(address _owner) constant returns(uint) {\n        return multiAsset.balanceOf(_owner, symbol);\n    }",
+  "min_context": {
+    "state_variables": [
+      "MultiAsset public multiAsset;",
+      "bytes32 public symbol;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "sendToOwner",
+        "code": "function sendToOwner() returns(bool) {\n        return multiAsset.transfer(multiAsset.owner(symbol), balanceOf(address(this)), symbol);\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

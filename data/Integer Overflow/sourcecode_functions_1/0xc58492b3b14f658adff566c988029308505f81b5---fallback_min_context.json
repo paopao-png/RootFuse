@@ -1,0 +1,47 @@
+{
+  "solc_version": "^0.4.11",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "fallback",
+  "source_code": "function() payable {\n    if(round == 1) {\n      if(msg.value != startingAmount) {\n        throw;\n      }\n    } else {\n      checkAmount(msg.value);\n      lastDepositor.send(msg.value);\n    }\n    lastDepositorAmount = msg.value;\n    lastDepositor = msg.sender;\n    nextAmount = msg.value * 2;\n    increaseRound();\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint public round;",
+      "address public lastDepositor;",
+      "uint public lastDepositorAmount;",
+      "uint public startingAmount;",
+      "uint public nextAmount;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "checkAmount",
+        "code": "function checkAmount(uint amount) private {\n    if(amount != lastDepositorAmount * 2) {\n      throw;\n    }\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "increaseRound",
+        "code": "function increaseRound() private {\n    round = round + 1;\n  }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=乘法及关键状态写入; code=`nextAmount = msg.value * 2;`; reason=外部可控的 msg.value 参与未受 SafeMath、有效运算前范围检查或 Solidity 0.8+ 默认检查保护的乘法，结果写入金额状态变量 nextAmount；版本 ^0.4.11 不提供默认溢出检查。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

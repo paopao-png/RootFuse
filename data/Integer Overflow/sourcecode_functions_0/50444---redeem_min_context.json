@@ -1,0 +1,44 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "redeem",
+  "source_code": "function redeem(uint karma, uint sigExp) public returns (uint) {\n        require(block.timestamp < sigExp);\n        totalSupply = totalSupply.add(karma);\n        return totalSupply;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public totalSupply = 500;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=redeem; operation=complete_safemath; code=`totalSupply = totalSupply.add(karma);`; reason=对可增长的totalSupply与函数参数karma的加法使用SafeMath风格的add完整覆盖，结果写入totalSupply。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

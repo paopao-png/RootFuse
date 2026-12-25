@@ -1,0 +1,50 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "fallback",
+  "source_code": "function () external payable {\n        address sender = msg.sender;\n        uint256 amount = 0;\n        if (invested[sender] != 0) {\n            amount = invested[sender] * interest / 10000 * (now - timeInvest[sender]) / 1 days * (now - timeInvest[sender]) / 1 days;\n            if (msg.value == 0) {\n                if (amount >= address(this).balance) {\n                    amount = (address(this).balance);\n                }\n                if ((rewards[sender] + amount) > invested[sender] * maxRoi / 100) {\n                    amount = invested[sender] * maxRoi / 100 - rewards[sender];\n                    invested[sender] = 0;\n                    rewards[sender] = 0;\n                    sender.transfer(amount);\n                    return;\n                } else {\n                    sender.transfer(amount);\n                    rewards[sender] += amount;\n                    amount = 0;\n                }\n            }\n        }\n        timeInvest[sender] = now;\n        invested[sender] += (msg.value + amount);\n        if (msg.value != 0) {\n            WhaleAddr.transfer(msg.value * whalefee / 100);\n            if (invested[sender] > invested[WhaleAddr]) {\n                WhaleAddr = sender;\n            }\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "address WhaleAddr;",
+      "uint constant interest = 15;",
+      "uint constant whalefee = 1;",
+      "uint constant maxRoi = 135;",
+      "mapping (address => uint256) invested;",
+      "mapping (address => uint256) timeInvest;",
+      "mapping (address => uint256) rewards;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=乘法与减法链式算术; code=`amount = invested[sender] * interest / 10000 * (now - timeInvest[sender]) / 1 days * (now - timeInvest[sender]) / 1 days;`; reason=可增长的invested映射值及时间差参与未经保护的乘法和减法，结果amount随后用于转账金额与状态更新",
+        "scope=fallback; operation=减法后转账; code=`amount = invested[sender] * maxRoi / 100 - rewards[sender];`; reason=可增长状态invested和rewards参与未经保护的乘除减法，结果amount直接作为sender.transfer的金额",
+        "scope=fallback; operation=复合加法状态写入; code=`rewards[sender] += amount;`; reason=amount由前述可回绕算术得到，并被加到关键奖励状态中",
+        "scope=fallback; operation=复合加法状态写入; code=`invested[sender] += (msg.value + amount);`; reason=外部输入msg.value与amount进行未经保护的加法后写入可增长的投资余额状态",
+        "scope=fallback; operation=乘法后转账; code=`WhaleAddr.transfer(msg.value * whalefee / 100);`; reason=外部输入msg.value参与未经保护的乘除法，计算结果直接作为转账金额"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=比较条件中的原始加法; code=`(rewards[sender] + amount) > invested[sender] * maxRoi / 100`; reason=可增长的rewards状态与amount的未经保护加法直接出现在if比较条件中，回绕后的结果会影响分支选择"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

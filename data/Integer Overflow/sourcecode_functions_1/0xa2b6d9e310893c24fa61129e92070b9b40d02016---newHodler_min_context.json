@@ -1,0 +1,50 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "newHodler",
+  "source_code": "function newHodler(address user, bytes16 username, uint64 endowment) private {\n    require(usernames[username] == address(0));\n    require(hodlers[user].canWithdrawPeriod == 0);\n    hodlers[user].canWithdrawPeriod = currentPeriod;\n    hodlers[user].balance = endowment;\n    hodlers[user].username = username;\n    usernames[username] = user;\n    numHodlers += 1;\n    totalSupply += endowment;\n    Mint(user, endowment);\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => Hodler) public hodlers;",
+      "mapping(bytes16 => address) public usernames;",
+      "uint16 public currentPeriod = 1;",
+      "uint64 public numHodlers;",
+      "uint256 public totalSupply;"
+    ],
+    "structs": [
+      "struct Hodler {\n    bytes16 username;\n    uint64 balance;\n    uint16 canWithdrawPeriod;\n  }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "createHodler",
+        "code": "function createHodler(address to, bytes16 username, uint64 amount) public onlyMinter {\n    newHodler(to, username, amount);\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "create",
+        "code": "function create(bytes16 username, uint64 endowment, bytes sig) public {\n    require(recover(keccak256(endowment, msg.sender), sig) == owner);\n    newHodler(msg.sender, username, endowment);\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=目标函数; operation=加法复合赋值; code=`totalSupply += endowment;`; reason=函数参数endowment参与未受SafeMath或运算前范围检查保护的加法，结果写入总供应量totalSupply这一关键状态",
+        "scope=目标函数; operation=加法复合赋值; code=`numHodlers += 1;`; reason=可增长状态numHodlers参与未受保护的加法并写回计数状态，在^0.4.18版本下不具备Solidity 0.8默认算术检查"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

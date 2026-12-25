@@ -1,0 +1,75 @@
+{
+  "solc_version": "^0.4.19",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _to, uint _value) onlyActivated() external returns (bool)\n    {\n        require(balanceOf(msg.sender) >= _value);\n        recalculate(msg.sender);\n        if (_to != 0x00)\n        {\n            recalculate(_to);\n            balances[msg.sender].balance -= _value;\n            balances[_to].balance += _value;\n            Transfer(msg.sender, _to, _value);\n        }\n        else\n        {\n            require(payoutPeriodStart <= now && now >= payoutPeriodEnd);\n            uint amount = _value * redemptionPayouts[amountOfRedemptionPayouts].price;\n            require(amount <= balances[msg.sender].posibleRedemption);\n            balances[msg.sender].posibleRedemption -= amount;\n            balances[msg.sender].balance -= _value;\n            totalSupply -= _value;\n            msg.sender.transfer(amount);\n            Transfer(msg.sender, _to, _value);\n        }\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public totalSupply;",
+      "uint public payoutPeriodStart;",
+      "uint public payoutPeriodEnd;",
+      "uint public amountOfDividendsPayouts = 0;",
+      "uint public amountOfRedemptionPayouts = 0;",
+      "mapping (uint => DividendPayout) public dividendPayouts;",
+      "mapping (uint => RedemptionPayout) public redemptionPayouts;",
+      "mapping (address => Balance) public balances;",
+      "bool public isActive = false;",
+      "bool public isSuccessfulIco = false;",
+      "address public owner;"
+    ],
+    "structs": [
+      "struct DividendPayout\n    {\n        uint amount;            // Value of dividend payout.\n        uint momentTotalSupply; // Total supply in payout moment,\n    }",
+      "struct RedemptionPayout\n    {\n        uint amount;            // Value of redemption payout.\n        uint momentTotalSupply; // Total supply in payout moment.\n        uint price;             // Price of Agricoin in weis.\n    }",
+      "struct Balance\n    {\n        uint icoBalance;\n        uint balance;                       // Agricoin balance.\n        uint posibleDividends;              // Dividend number, which user can get.\n        uint lastDividensPayoutNumber;      // Last dividend payout index, which user has gotten.\n        uint posibleRedemption;             // Redemption value in weis, which user can use.\n        uint lastRedemptionPayoutNumber;    // Last redemption payout index, which user has used.\n    }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyActivated()\n    {\n        require(isActive);\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "balanceOf",
+        "code": "function balanceOf(address owner) public view returns (uint)\n\t{\n\t\treturn balances[owner].balance;\n\t}"
+      },
+      {
+        "depth": 1,
+        "function_name": "recalculate",
+        "code": "function recalculate(address user) onlyActivated() public returns (bool)\n    {\n        if (isSuccessfulIco)\n        {\n            if (balances[user].icoBalance != 0)\n            {\n                balances[user].balance += balances[user].icoBalance;\n                Transfer(0x00, user, balances[user].icoBalance);\n                balances[user].icoBalance = 0;\n            }\n        }\n\n        // Check for necessity of recalculation.\n        if (balances[user].lastDividensPayoutNumber == amountOfDividendsPayouts &&\n            balances[user].lastRedemptionPayoutNumber == amountOfRedemptionPayouts)\n        {\n            return true;\n        }\n\n        uint addedDividend = 0;\n\n        // For dividends.\n        for (uint i = balances[user].lastDividensPayoutNumber; i < amountOfDividendsPayouts; i++)\n        {\n            addedDividend += (balances[user].balance * dividendPayouts[i].amount) / dividendPayouts[i].momentTotalSupply;\n        }\n\n        balances[user].posibleDividends += addedDividend;\n        balances[user].lastDividensPayoutNumber = amountOfDividendsPayouts;\n\n        uint addedRedemption = 0;\n\n        // For redemption.\n        for (uint j = balances[user].lastRedemptionPayoutNumber; j < amountOfRedemptionPayouts; j++)\n        {\n            addedRedemption += (balances[user].balance * redemptionPayouts[j].amount) / redemptionPayouts[j].momentTotalSupply;\n        }\n\n        balances[user].posibleRedemption += addedRedemption;\n        balances[user].lastRedemptionPayoutNumber = amountOfRedemptionPayouts;\n\n        return true;\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=减法复合赋值; code=`balances[msg.sender].balance -= _value;`; reason=外部参数_value参与未受完整保护的减法并写入发送者余额这一关键状态；此前检查后调用了recalculate(msg.sender)，其可修改该余额，不能将此前检查确认为对此处减法的有效运算前保护",
+        "scope=transfer; operation=加法复合赋值; code=`balances[_to].balance += _value;`; reason=外部参数_value参与未受保护的加法并写入接收者余额这一关键状态",
+        "scope=transfer; operation=乘法; code=`uint amount = _value * redemptionPayouts[amountOfRedemptionPayouts].price;`; reason=外部参数_value与可增长状态中的价格进行未受保护的乘法，计算结果amount随后用于支付金额",
+        "scope=transfer; operation=减法复合赋值; code=`totalSupply -= _value;`; reason=外部参数_value参与未受保护的减法并写入总供应量这一关键状态，函数中没有对_value与totalSupply的对应运算前范围检查",
+        "scope=transfer; operation=转账金额; code=`msg.sender.transfer(amount);`; reason=由未受保护乘法得到的amount被用作原生币转账金额"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=运算前范围检查; code=`require(amount <= balances[msg.sender].posibleRedemption);`; reason=在对同一posibleRedemption状态执行减法前，检查减数amount不大于被减数",
+        "scope=transfer; operation=受保护减法复合赋值; code=`balances[msg.sender].posibleRedemption -= amount;`; reason=该减法由此前针对相同被减数和减数的运算前范围检查完整保护，且两者之间没有改变相关操作数的代码"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

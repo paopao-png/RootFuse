@@ -1,0 +1,89 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "__callback",
+  "source_code": "function __callback(bytes32 myid, string result, bytes proof) {\n    require(msg.sender == oraclize_cbAddress() && validIds[myid]);\n    delete validIds[myid];\n    uint newPrice = parseInt(result, 2);\n    require(newPrice > 0);\n    uint changeInPercents = newPrice.mul(100).div(currentPrice);\n    if (changeInPercents >= MIN_ALLOWED_PRICE_DIFF && changeInPercents <= MAX_ALLOWED_PRICE_DIFF) {\n      currentPrice = newPrice;\n      if (state == State.Active) {\n        notifyWatcher();\n        update(updateInterval);\n      }\n    } else {\n      state = State.Stopped;\n      TooBigPriceDiff(currentPrice, newPrice);\n    }\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint public updateInterval = 43200;",
+      "uint public currentPrice;",
+      "string public url;",
+      "mapping (bytes32 => bool) validIds;",
+      "State public state = State.Stopped;",
+      "uint constant MIN_ALLOWED_PRICE_DIFF = 85;",
+      "uint constant MAX_ALLOWED_PRICE_DIFF = 115;",
+      "uint8 constant networkID_auto = 0;",
+      "OraclizeAddrResolverI OAR;",
+      "OraclizeI oraclize;"
+    ],
+    "structs": [],
+    "enums": [
+      "enum State { Stopped, Active }"
+    ],
+    "modifiers": [
+      "modifier oraclizeAPI {\n        if((address(OAR)==0)||(getCodeSize(address(OAR))==0)) oraclize_setNetwork(networkID_auto);\n        oraclize = OraclizeI(OAR.getAddress());\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "oraclize_cbAddress",
+        "code": "function oraclize_cbAddress() oraclizeAPI internal returns (address){\n        return oraclize.cbAddress();\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "parseInt",
+        "code": "function parseInt(string _a) internal returns (uint) {\n        return parseInt(_a, 0);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "update",
+        "code": "function update(uint delay) private {\n    if (oraclize_getPrice(\"URL\") > this.balance) {\n      //stop if we don't have enough funds anymore\n      state = State.Stopped;\n      InsufficientFunds();\n    } else {\n      bytes32 queryId = oraclize_query(delay, \"URL\", url);\n      validIds[queryId] = true;\n    }\n  }"
+      },
+      {
+        "depth": 2,
+        "function_name": "oraclize_getPrice",
+        "code": "function oraclize_getPrice(string datasource) oraclizeAPI internal returns (uint){\n        return oraclize.getPrice(datasource);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "oraclize_query",
+        "code": "function oraclize_query(string datasource, string arg) oraclizeAPI internal returns (bytes32 id){\n        uint price = oraclize.getPrice(datasource);\n        if (price > 1 ether + tx.gasprice*200000) return 0; // unexpectedly high price\n        return oraclize.query.value(price)(0, datasource, arg);\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "div",
+        "code": "function div(uint256 a, uint256 b) internal constant returns (uint256) {\n    // assert(b > 0); // Solidity automatically throws when dividing by 0\n    uint256 c = a / b;\n    // assert(a == b * c + a % b); // There is no case in which this doesn't hold\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=__callback; operation=complete_safemath; code=`uint changeInPercents = newPrice.mul(100).div(currentPrice);`; reason=价格变化百分比的乘法和除法均通过 SafeMath 风格的 mul 与 div 执行，乘法溢出由 mul 的断言覆盖，计算结果用于后续关键价格差异条件判断。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

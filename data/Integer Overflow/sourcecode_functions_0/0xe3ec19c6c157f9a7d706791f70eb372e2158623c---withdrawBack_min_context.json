@@ -1,0 +1,54 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "withdrawBack",
+  "source_code": "function withdrawBack() public {\n        require(state == State.Failed);\n        require(balanceOf[msg.sender]>0);\n        uint256 amount = balanceOf[msg.sender].div(tokensPerOneEther);\n        uint256 balance_sender = balanceOf[msg.sender];\n        require(address(this).balance>=amount && amount > 0);\n        balanceOf[this] = balanceOf[this].add(balance_sender);\n        balanceOf[msg.sender] = 0;\n        emit Transfer(msg.sender, this,  balance_sender);\n        msg.sender.transfer(amount);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public tokensPerOneEther = 300;",
+      "State   public state = State.Disabled;",
+      "mapping (address => uint256) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [
+      "enum State { Disabled, TokenSale, Failed, Enabled }"
+    ],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "div",
+        "code": "function div(uint256 a, uint256 b) internal pure returns (uint256) {\n    // assert(b > 0); // Solidity automatically throws when dividing by 0\n    uint256 c = a / b;\n    // assert(a == b * c + a % b); // There is no case in which this doesn't hold\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdrawBack; operation=SafeMath加法保护; code=`balanceOf[this] = balanceOf[this].add(balance_sender);`; reason=余额状态写入使用SafeMath风格的add，库实现对加法结果执行断言检查，可完整保护该加法节点不发生回绕"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

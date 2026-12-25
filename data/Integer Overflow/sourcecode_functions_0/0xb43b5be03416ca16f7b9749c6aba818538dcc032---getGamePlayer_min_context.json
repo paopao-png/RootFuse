@@ -1,0 +1,24 @@
+{
+  "solc_version": "^0.4.16",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "getGamePlayer",
+  "source_code": "function getGamePlayer(uint gameId) constant returns(address) {\n        return games[gameId].player;\n    }",
+  "min_context": {
+    "state_variables": [
+      "Game[] public games;"
+    ],
+    "structs": [
+      "struct Game {\n        address player;\n        uint id;\n        uint amount;\n        uint8 start;\n        uint8 end;\n        bytes32 hash;\n        uint8 number;\n        bool win;\n        uint prize;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

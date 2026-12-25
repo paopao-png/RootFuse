@@ -1,0 +1,45 @@
+{
+  "solc_version": "^0.4.23",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "get_amount_buy",
+  "source_code": "function get_amount_buy(uint256 _amount) public view returns(uint256) {\n    uint256 eth_balance_plus_amount_ = eth_balance + _amount;\n    return (_amount*traded_token_balance*(eth_balance_plus_amount_ + eth_balance))/(2*eth_balance_plus_amount_*eth_balance);\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public eth_balance;",
+      "uint256 public traded_token_balance;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "complete_buy_exchange",
+        "code": "function complete_buy_exchange() private {\n\n    uint256 amount_give_ = msg.value;\n\n    uint256 amount_get_ = get_amount_buy(amount_give_);\n\n    uint256 amount_get_minus_commission_ = get_amount_minus_commission(amount_get_);\n\n    uint256 admin_commission_ = amount_get_ - amount_get_minus_commission_;\n\n    transferETHToContract();\n\n    transferTokensFromContract(msg.sender, amount_get_minus_commission_);\n\n    transferTokensFromContract(admin, admin_commission_);\n    \n  }"
+      },
+      {
+        "depth": 2,
+        "function_name": "buy_tokens",
+        "code": "function buy_tokens() private trading_activated {\n\n    require(market_is_open());\n\n    complete_buy_exchange();\n\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=get_amount_buy; operation=加法、乘法与除法; code=`uint256 eth_balance_plus_amount_ = eth_balance + _amount;`; reason=可增长状态 eth_balance 与函数参数 _amount 进行未受保护加法，结果继续参与返回金额计算",
+        "scope=get_amount_buy; operation=乘法、加法与除法; code=`return (_amount*traded_token_balance*(eth_balance_plus_amount_ + eth_balance))/(2*eth_balance_plus_amount_*eth_balance);`; reason=参数 _amount、可增长状态 traded_token_balance 和 eth_balance 参与多处未受保护的原始整数算术，计算结果作为返回金额；编译版本 ^0.4.23 不提供 Solidity 0.8 默认算术检查"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

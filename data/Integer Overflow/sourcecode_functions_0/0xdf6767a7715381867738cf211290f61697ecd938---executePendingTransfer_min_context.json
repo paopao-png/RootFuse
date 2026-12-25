@@ -1,0 +1,68 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "executePendingTransfer",
+  "source_code": "function executePendingTransfer(\n        BaseWallet _wallet,\n        address _token,\n        address _to,\n        uint _amount,\n        bytes _data,\n        uint _block\n    )\n        public\n        onlyWhenUnlocked(_wallet)\n    {\n        bytes32 id = keccak256(abi.encodePacked(_token, _to, _amount, _data, _block));\n        uint executeAfter = configs[_wallet].pendingTransfers[id];\n        uint executeBefore = executeAfter.add(securityWindow);\n        require(executeAfter <= now && now <= executeBefore, \"TT: outside of the execution window\");\n        removePendingTransfer(_wallet, id);\n        if(_token == ETH_TOKEN) {\n            transferETH(_wallet, _to, _amount, _data);\n        }\n        else {\n            transferERC20(_wallet, _token, _to, _amount, _data);\n        }\n        emit PendingTransferExecuted(_wallet, id);\n    }",
+  "min_context": {
+    "state_variables": [
+      "bytes constant internal EMPTY_BYTES = \"\";",
+      "address constant internal ETH_TOKEN = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;",
+      "mapping (address => TokenTransferConfig) internal configs;",
+      "uint256 public securityWindow;",
+      "GuardianStorage public guardianStorage;"
+    ],
+    "structs": [
+      "struct TokenTransferConfig {\n        // Mapping between pending transfer hash and their timestamp\n        mapping (bytes32 => uint256) pendingTransfers;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyWhenUnlocked(BaseWallet _wallet) {\n        // solium-disable-next-line security/no-block-members\n        require(!guardianStorage.isLocked(_wallet), \"TT: wallet must be unlocked\");\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "removePendingTransfer",
+        "code": "function removePendingTransfer(BaseWallet _wallet, bytes32 _id) internal {\n        delete configs[_wallet].pendingTransfers[_id];\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferETH",
+        "code": "function transferETH(BaseWallet _wallet, address _to, uint256 _value, bytes _data) internal {\n        _wallet.invoke(_to, _value, EMPTY_BYTES);\n        emit Transfer(_wallet, ETH_TOKEN, _value, _to, _data);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferERC20",
+        "code": "function transferERC20(BaseWallet _wallet, address _token, address _to, uint256 _value, bytes _data) internal {\n        bytes memory methodData = abi.encodeWithSignature(\"transfer(address,uint256)\", _to, _value);\n        _wallet.invoke(_token, 0, methodData);\n        emit Transfer(_wallet, _token, _value, _to, _data);\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=executePendingTransfer; operation=complete_safemath; code=`uint executeBefore = executeAfter.add(securityWindow);`; reason=executeAfter 与 securityWindow 的加法通过 SafeMath 风格的 add 完整执行，库函数上下文显示该运算会在溢出时触发 require。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

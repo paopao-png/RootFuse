@@ -1,0 +1,63 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "enter",
+  "source_code": "function enter() private {\n    if (msg.value < 1 finney) {\n        msg.sender.send(msg.value);\n        return;\n    }\n\t\tuint amount;\n\t\tif (msg.value > 1000 ether) {\n\t\t\tmsg.sender.send(msg.value - 1000 ether);\n\t\t\tamount = 1000 ether;\n    }\n\t\telse {\n\t\t\tamount = msg.value;\n\t\t}\n    uint idx = participants.length;\n    participants.length += 1;\n    participants[idx].etherAddress = msg.sender;\n    participants[idx].payin = amount;\n\tif(amount>= 1 finney){factor=300;}\n\tif(amount>= 10 finney){factor=200;}\n\tif(amount>= 100 finney){factor=180;}\n\tif(amount>= 1 ether) {factor=150;}\n\tif(amount>= 10 ether) {factor=125;}\n\tif(amount>= 100 ether) {factor=110;}\n\tif(amount>= 500 ether) {factor=105;}\n    participants[idx].payout = amount *factor/100;\n     collectedFees += amount *fee/100;\n     balance += amount - amount *fee/100;\n    while (balance > participants[payoutIdx].payout)\n\t{\n\t      uint transactionAmount = participants[payoutIdx].payout;\n\t      participants[payoutIdx].etherAddress.send(transactionAmount);\n\t      balance -= transactionAmount;\n\t      payoutIdx += 1;\n\t}\n \tif (collectedFees >1 ether)\n\t{\n      \t\towner.send(collectedFees);\n      \t\tcollectedFees = 0;\n\t}\n  }",
+  "min_context": {
+    "state_variables": [
+      "Participant[] private participants;",
+      "uint private payoutIdx = 0;",
+      "uint private collectedFees;",
+      "uint private balance = 0;",
+      "uint private fee = 1;",
+      "uint private factor = 200;",
+      "address private owner;"
+    ],
+    "structs": [
+      "struct Participant {\n      address etherAddress;\n      uint payin;\n      uint payout;\t\n  }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() {\n    enter();\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=乘法及除法后写入参与者支付金额; code=`participants[idx].payout = amount *factor/100;`; reason=amount 由 msg.value 派生，factor 为可变状态变量，原始乘法结果写入参与者的 payout 金额状态，宽泛编译器版本约束未保证默认检查且未见完整显式保护",
+        "scope=enter; operation=乘法及复合加法写入费用余额; code=`collectedFees += amount *fee/100;`; reason=amount 由 msg.value 派生，fee 为状态变量，未保护的乘法及 += 结果写入 collectedFees 这一费用金额状态",
+        "scope=enter; operation=乘法、减法及复合加法写入余额; code=`balance += amount - amount *fee/100;`; reason=amount 由 msg.value 派生，fee 和 balance 为状态变量，原始乘法、减法和 += 的结果写入关键余额状态，未见针对这些运算的完整保护",
+        "scope=enter; operation=复合减法写入余额; code=`balance -= transactionAmount;`; reason=transactionAmount 来自参与者 payout 状态且 balance 为关键余额状态；while 条件与该减法之间存在 send 调用，不能作为可确认的无外部调用间隔前置保护",
+        "scope=enter; operation=复合加法更新参与者数组长度; code=`participants.length += 1;`; reason=participants.length 为可增长状态，未保护的 += 直接更新参与者记录的结构性状态",
+        "scope=enter; operation=复合加法更新支付索引; code=`payoutIdx += 1;`; reason=payoutIdx 为可增长状态并控制后续参与者 payout 的索引访问，未保护的 += 直接写入关键控制状态"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=运算前范围检查; code=`if (msg.value > 1000 ether) {`; reason=分支条件保证进入该分支时 msg.value 严格大于 1000 ether，足以约束后续同一操作数的减法不下溢",
+        "scope=enter; operation=被保护的减法; code=`msg.sender.send(msg.value - 1000 ether);`; reason=该转账金额中的减法使用与前置条件相同的 msg.value 和常量操作数，且两者之间未改变相关操作数"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

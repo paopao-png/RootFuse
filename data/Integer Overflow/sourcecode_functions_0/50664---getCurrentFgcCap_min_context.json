@@ -1,0 +1,58 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "getCurrentFgcCap",
+  "source_code": "function getCurrentFgcCap() public constant returns (uint) {\n    uint timeSinceStart = block.timestamp.sub(startsAt);\n    uint currentPeriod = (timeSinceStart / 1 days).add(1);\n    if (currentPeriod < 2) {\n        return currentPeriod.mul(10);\n    }\n    return 0;\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint public startsAt;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=getCurrentFgcCap; operation=SafeMath减法保护; code=`uint timeSinceStart = block.timestamp.sub(startsAt);`; reason=时间戳与状态变量的减法通过SafeMath的sub执行，库实现会在下溢前断言被减数不小于减数",
+        "scope=getCurrentFgcCap; operation=SafeMath加法保护; code=`uint currentPeriod = (timeSinceStart / 1 days).add(1);`; reason=周期计算中的加法通过SafeMath的add执行，库实现会验证加法结果未发生回绕",
+        "scope=getCurrentFgcCap; operation=SafeMath乘法保护; code=`return currentPeriod.mul(10);`; reason=返回值计算中的乘法通过SafeMath的mul执行，库实现会验证乘法结果可由操作数正确反推"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

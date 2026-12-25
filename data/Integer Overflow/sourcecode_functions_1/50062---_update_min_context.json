@@ -1,0 +1,33 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "_update",
+  "source_code": "function _update(uint balance0, uint balance1, uint112 _reserve0, uint112 _reserve1) private {\n        uint32 blockTimestamp = uint32(block.timestamp % 2**32);\n        uint32 timeElapsed = blockTimestamp - blockTimestampLast;\n        if (timeElapsed > 0 ) {\n            price0CumulativeLast += _reserve0 * timeElapsed;\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint32  private blockTimestampLast;",
+      "uint public price0CumulativeLast;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=_update; operation=乘法和复合加法; code=`price0CumulativeLast += _reserve0 * timeElapsed;`; reason=函数参数_reserve0与由时间戳及状态变量差值产生的timeElapsed参与未受保护的乘法和复合加法，结果写入累计价格状态变量price0CumulativeLast这一关键价格状态。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

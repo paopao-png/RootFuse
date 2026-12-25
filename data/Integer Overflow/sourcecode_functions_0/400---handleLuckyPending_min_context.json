@@ -1,0 +1,22 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "handleLuckyPending",
+  "source_code": "function handleLuckyPending(uint256 _pendingSkipSize) private returns(bool) {\n        if (luckyPendingIndex < _pendingSkipSize) {\n            uint256 _seed = uint256(keccak256(abi.encodePacked((block.timestamp))));\n            return _seed > 0;\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public luckyPendingIndex;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

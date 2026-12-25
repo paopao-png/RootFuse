@@ -1,0 +1,71 @@
+{
+  "solc_version": "^0.4.16",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "_transfer",
+  "source_code": "function _transfer(address _from, address _to, uint _value) internal {\n        require(_to != 0x0);\n        require(balanceOf[_from] >= _value);\n        require(balanceOf[_to] + _value > balanceOf[_to]);\n        uint previousBalances = balanceOf[_from] + balanceOf[_to];\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        Transfer(_from, _to, _value);\n        assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _to, uint256 _value) public {\n        _transfer(msg.sender, _to, _value);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        require(_value <= allowance[_from][msg.sender]);     // Check allowance\n        allowance[_from][msg.sender] -= _value;\n        _transfer(_from, _to, _value);\n        return true;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fallback",
+        "code": "function () payable public {\n\t\trequire(!crowdsaleClosed);\n        uint256 amount = msg.value;\n\t\tuint256 numOfTokens = getNumTokens(amount);\n        amountRaised += amount;\n\t\ttokensSold += numOfTokens;\n        tokenReward.transfer(msg.sender, numOfTokens);\n        FundTransfer(msg.sender, amount, numOfTokens);\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=_transfer; operation=加法进入关键断言条件; code=`assert(balanceOf[_from] + balanceOf[_to] == previousBalances);`; reason=两个可增长余额状态参与未受保护的原始加法，结果直接用于assert关键条件；^0.4.16不保证Solidity 0.8+默认算术检查。"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=_transfer; operation=加法位于require比较条件; code=`require(balanceOf[_to] + _value > balanceOf[_to]);`; reason=可增长余额状态与函数参数_value的原始加法直接出现在require比较条件中，比较结果可能受回绕影响。",
+        "scope=_transfer; operation=加法位于assert比较条件; code=`assert(balanceOf[_from] + balanceOf[_to] == previousBalances);`; reason=两个可增长余额状态的原始加法直接出现在assert比较条件中，比较使用的加法结果可能发生回绕。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=_transfer; operation=减法前置范围检查; code=`require(balanceOf[_from] >= _value);`; reason=检查对同一余额和同一减数_value建立余额不少于减数的前置条件。",
+        "scope=_transfer; operation=受保护的减法; code=`balanceOf[_from] -= _value;`; reason=该减法执行前已有同一操作数的余额范围检查，且两者之间未改变相关余额或_value。",
+        "scope=_transfer; operation=加法前置范围检查; code=`require(balanceOf[_to] + _value > balanceOf[_to]);`; reason=执行能够通过该条件意味着目标余额加_value未回绕，从而约束后续同一操作数的加法。",
+        "scope=_transfer; operation=受保护的加法; code=`balanceOf[_to] += _value;`; reason=该加法紧随使用同一余额和_value的前置条件，相关操作数在两者之间未改变。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

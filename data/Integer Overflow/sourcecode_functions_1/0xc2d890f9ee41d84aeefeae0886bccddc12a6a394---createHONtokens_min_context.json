@@ -1,0 +1,65 @@
+{
+  "solc_version": "^0.4.10",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "createHONtokens",
+  "source_code": "function createHONtokens(address holder) payable {\n        if (!funding) throw;\n        if (block.number < fundingStartBlock) throw;\n        if (block.number > fundingEndBlock) throw;\n        if (msg.value == 0) throw;\n        if (msg.value > (tokenCreationCap - totalTokens) / tokenCreationRate)\n          throw;\n\t\tbonusCreationRate = tokenCreationRate;\n        if (totalTokens < tokenSEEDcap) bonusCreationRate = tokenCreationRate +800;\n\t\tif\t(totalTokens > tokenXstepCAP){bonusCreationRate = tokenCreationRate - 250;}\n\t\tif\t(totalTokens > token18KstepCAP){bonusCreationRate = tokenCreationRate - 250;}\n\t\tif (block.number < blackFridayEndBlock){\n\t\tbonusCreationRate = bonusCreationRate * 3;\n\t\t}\n\t var numTokensRAW = msg.value * tokenCreationRate;\n        var numTokens = msg.value * bonusCreationRate;\n        totalTokens += numTokens;\n        balances[holder] += numTokens;\n        balancesRAW[holder] += numTokensRAW;\n        Transfer(0, holder, numTokens);\n        uint256 percentOfTotal = 18;\n        uint256 additionalTokens = \tnumTokens * percentOfTotal / (100);\n        totalTokens += additionalTokens;\n        balances[migrationMaster] += additionalTokens;\n        Transfer(0, migrationMaster, additionalTokens);\n\t}",
+  "min_context": {
+    "state_variables": [
+      "uint256 public constant tokenCreationRate = 1000;",
+      "uint256 public constant tokenCreationCap = 283000 ether * tokenCreationRate;",
+      "uint256 public constant tokenSEEDcap = 800 * 1 ether * tokenCreationRate;",
+      "uint256 public constant tokenXstepCAP = tokenSEEDcap + 5000 * 1 ether * tokenCreationRate;",
+      "uint256 public constant token18KstepCAP = tokenXstepCAP + 18000 * 1 ether * tokenCreationRate;",
+      "uint256 public fundingStartBlock = 4612439 + 2*onehour;",
+      "uint256 public blackFridayEndBlock = fundingStartBlock + oneday + 8 * onehour;",
+      "uint256 public fundingEndBlock = fundingStartBlock + 6*oneweek;",
+      "bool public funding = true;",
+      "address public migrationMaster = 0x1cf026C3779d03c0AB8Be9E35912Bbe5F678Ff16;",
+      "uint256 totalTokens;",
+      "uint256 bonusCreationRate;",
+      "mapping (address => uint256) balances;",
+      "mapping (address => uint256) balancesRAW;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() payable {\n    if(funding){\n   createHONtokens(msg.sender);\n   }\n}"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=createHONtokens; operation=乘法及金额状态写入; code=`var numTokensRAW = msg.value * tokenCreationRate;`; reason=外部支付输入 msg.value 参与未保护乘法，结果随后用于代币余额金额写入",
+        "scope=createHONtokens; operation=乘法及金额状态写入; code=`var numTokens = msg.value * bonusCreationRate;`; reason=外部支付输入 msg.value 参与未保护乘法，结果随后用于供应量和余额等关键金额写入",
+        "scope=createHONtokens; operation=加法及供应量写入; code=`totalTokens += numTokens;`; reason=由外部支付金额计算出的 numTokens 参与未保护加法并写入总供应量",
+        "scope=createHONtokens; operation=加法及余额写入; code=`balances[holder] += numTokens;`; reason=由外部支付金额计算出的 numTokens 参与未保护加法并写入持有人余额",
+        "scope=createHONtokens; operation=乘法及金额状态写入; code=`uint256 additionalTokens = \tnumTokens * percentOfTotal / (100);`; reason=由外部支付金额导出的 numTokens 参与未保护乘法，结果随后写入总供应量和余额",
+        "scope=createHONtokens; operation=加法及供应量写入; code=`totalTokens += additionalTokens;`; reason=additionalTokens 参与未保护加法并写入总供应量",
+        "scope=createHONtokens; operation=加法及余额写入; code=`balances[migrationMaster] += additionalTokens;`; reason=additionalTokens 参与未保护加法并写入迁移账户余额"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=createHONtokens; operation=边界比较中的减法与除法; code=`if (msg.value > (tokenCreationCap - totalTokens) / tokenCreationRate)`; reason=未保护的 tokenCreationCap - totalTokens 直接出现在条件比较中，totalTokens 增长到超过上限时该减法可能回绕并影响边界判断"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

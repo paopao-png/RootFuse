@@ -1,0 +1,49 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "finish",
+  "source_code": "function finish() public  {\n        uint256 freeEthers = address(this).balance.mul(40);\n        uint256 vestedEthers = address(this).balance.sub(freeEthers);\n        assert(address(this).call.value(vestedEthers)());\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=finish; operation=complete_safemath; code=`uint256 freeEthers = address(this).balance.mul(40);`; reason=余额与常量的乘法通过 SafeMath 风格的 mul 执行，库实现对乘法溢出进行了断言检查",
+        "scope=finish; operation=complete_safemath; code=`uint256 vestedEthers = address(this).balance.sub(freeEthers);`; reason=用于后续转账金额的减法通过 SafeMath 风格的 sub 执行，库实现对减数不大于被减数进行了断言检查"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

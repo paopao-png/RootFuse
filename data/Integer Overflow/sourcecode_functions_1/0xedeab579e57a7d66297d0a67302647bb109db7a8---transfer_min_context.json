@@ -1,0 +1,68 @@
+{
+  "solc_version": "^0.4.20",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _toAddress, uint256 _amountOfTokens)\n        onlyBagholders()\n        public\n        returns(bool)\n    {\n        address _customerAddress = msg.sender;\n        require(_amountOfTokens <= tokenBalanceLedger_[_customerAddress]);\n        if(myDividends(true) > 0) withdraw();\n        tokenBalanceLedger_[_customerAddress] = SafeMath.sub(tokenBalanceLedger_[_customerAddress], _amountOfTokens);\n        tokenBalanceLedger_[_toAddress] = SafeMath.add(tokenBalanceLedger_[_toAddress], _amountOfTokens);\n        payoutsTo_[_customerAddress] -= (int256) (profitPerShare_ * _amountOfTokens);\n        payoutsTo_[_toAddress] += (int256) (profitPerShare_ * _amountOfTokens);\n        emit Transfer(_customerAddress, _toAddress, _amountOfTokens);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 constant internal magnitude = 2**64;",
+      "mapping(address => uint256) internal tokenBalanceLedger_;",
+      "mapping(address => uint256) internal referralBalance_;",
+      "mapping(address => int256) internal payoutsTo_;",
+      "uint256 internal profitPerShare_;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyBagholders() {\n        require(myTokens() > 0);\n        _;\n    }",
+      "modifier onlyStronghands() {\n        require(myDividends(true) > 0);\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "myDividends",
+        "code": "function myDividends(bool _includeReferralBonus)\n        public\n        view\n        returns(uint256)\n    {\n        address _customerAddress = msg.sender;\n        return _includeReferralBonus ? dividendsOf(_customerAddress) + referralBalance_[_customerAddress] : dividendsOf(_customerAddress) ;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "withdraw",
+        "code": "function withdraw()\n        onlyStronghands()\n        public\n    {\n        // setup data\n        address _customerAddress = msg.sender;\n        uint256 _dividends = myDividends(false); // get ref. bonus later in the code\n\n        // update dividend tracker\n        payoutsTo_[_customerAddress] +=  (int256) (_dividends * magnitude);\n\n        // add ref. bonus\n        _dividends += referralBalance_[_customerAddress];\n        referralBalance_[_customerAddress] = 0;\n\n        // lambo delivery service\n        _customerAddress.transfer(_dividends);\n\n        // fire event\n        emit onWithdraw(_customerAddress, _dividends);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "dividendsOf",
+        "code": "function dividendsOf(address _customerAddress)\n        view\n        public\n        returns(uint256)\n    {\n        return (uint256) ((int256)(profitPerShare_ * tokenBalanceLedger_[_customerAddress]) - payoutsTo_[_customerAddress]) / magnitude;\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=乘法、窄化转换与复合减法; code=`payoutsTo_[_customerAddress] -= (int256) (profitPerShare_ * _amountOfTokens);`; reason=可增长状态 profitPerShare_ 与外部参数 _amountOfTokens 进行未经保护的乘法，结果经 int256 窄化转换后参与未经保护的复合减法并写入关键分红记账状态 payoutsTo_",
+        "scope=transfer; operation=乘法、窄化转换与复合加法; code=`payoutsTo_[_toAddress] += (int256) (profitPerShare_ * _amountOfTokens);`; reason=可增长状态 profitPerShare_ 与外部参数 _amountOfTokens 进行未经保护的乘法，结果经 int256 窄化转换后参与未经保护的复合加法并写入关键分红记账状态 payoutsTo_"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=complete_safemath; code=`tokenBalanceLedger_[_customerAddress] = SafeMath.sub(tokenBalanceLedger_[_customerAddress], _amountOfTokens);`; reason=余额扣减的下溢风险算术节点由 SafeMath.sub 完整覆盖",
+        "scope=transfer; operation=complete_safemath; code=`tokenBalanceLedger_[_toAddress] = SafeMath.add(tokenBalanceLedger_[_toAddress], _amountOfTokens);`; reason=余额增加的溢出风险算术节点由 SafeMath.add 完整覆盖"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

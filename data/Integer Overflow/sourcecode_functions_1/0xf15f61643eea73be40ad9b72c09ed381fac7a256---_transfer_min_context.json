@@ -1,0 +1,54 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "_transfer",
+  "source_code": "function _transfer(address _from, address _to, uint256 _tokenId) internal {\n        require(boosters[_tokenId].owner == _from);\n        boosters[_tokenId].owner = _to;\n        approved[_tokenId] = address(0);\n        balances[_from] -= 1;\n        balances[_to] += 1;\n        Transfer(_from, _to, _tokenId);\n    }",
+  "min_context": {
+    "state_variables": [
+      "Booster[] public boosters;",
+      "mapping(uint256 => address) public approved;",
+      "mapping(address => uint256) public balances;",
+      "address public owner;"
+    ],
+    "structs": [
+      "struct Booster {\n        address owner;\n        uint32 duration;\n        uint8 boosterType;\n        uint24 raiseValue;\n        uint8 strength;\n        uint32 amount;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _to, uint256 _tokenId) public\n    onlyBoosterOwner(_tokenId) //check if msg.sender is the owner of this fish\n    returns (bool)\n    {\n        _transfer(msg.sender, _to, _tokenId);\n        //after master modifier invoke internal transfer\n        return true;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address _from, address _to, uint256 _tokenId) public returns (bool) {\n        require(approved[_tokenId] == msg.sender || msg.sender == fishbank || msg.sender == auction);\n        //require msg.sender to be approved for this token or to be the fishbank contract\n        _transfer(_from, _to, _tokenId);\n        //handles event, balances and approval reset\n        return true;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "takeOwnership",
+        "code": "function takeOwnership(uint256 _tokenId) public {\n        require(approved[_tokenId] == msg.sender);\n        _transfer(ownerOf(_tokenId), msg.sender, _tokenId);\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=_transfer; operation=减法复合赋值; code=`balances[_from] -= 1;`; reason=可增长的余额状态参与未受保护的减法，结果直接写回余额这一关键状态，所有权检查不能证明该地址余额至少为 1",
+        "scope=_transfer; operation=加法复合赋值; code=`balances[_to] += 1;`; reason=可增长的余额状态参与未受保护的加法，结果直接写回余额这一关键状态，编译版本 ^0.4.18 不提供 Solidity 0.8+ 默认溢出检查"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

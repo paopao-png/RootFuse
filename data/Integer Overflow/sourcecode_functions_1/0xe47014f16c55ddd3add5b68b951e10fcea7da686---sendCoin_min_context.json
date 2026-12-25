@@ -1,0 +1,44 @@
+{
+  "solc_version": "^0.4.2",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "sendCoin",
+  "source_code": "function sendCoin(address receiver, uint amount) returns(bool sufficient) {\n\t\tif (balances[msg.sender] < amount) return false;\n\t\tbalances[msg.sender] -= amount;\n\t\tbalances[receiver] += amount;\n\t\treturn true;\n\t}",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=sendCoin; operation=加法复合赋值; code=`balances[receiver] += amount;`; reason=函数参数 amount 与可增长的余额 balances[receiver] 相加，结果写入接收者余额这一关键状态，且该加法未见完整 SafeMath 或有效的运算前上界检查保护。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=sendCoin; operation=运算前下溢检查; code=`if (balances[msg.sender] < amount) return false;`; reason=仅当 balances[msg.sender] 不小于 amount 时才会继续执行后续减法，约束了同一被减数和减数。",
+        "scope=sendCoin; operation=被保护的减法复合赋值; code=`balances[msg.sender] -= amount;`; reason=该减法紧随有效的余额不少于 amount 的前置检查，且两者之间相关操作数未改变，因此该次减法受到有效范围检查保护。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

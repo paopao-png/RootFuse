@@ -1,0 +1,66 @@
+{
+  "solc_version": "^0.4.13",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "fallback",
+  "source_code": "function () payable {\n    require(msg.sender != 0x0);\n    require(saleIsActive);\n    require(msg.value > rate);\n    uint256 weiAmount = msg.value;\n    weiRaised = weiRaised.add(weiAmount);\n    uint256 tokenAmount = weiAmount.div(rate);\n    wallet.transfer(msg.value);\n    token.transfer(msg.sender, tokenAmount);\n    TokenPurchase(msg.sender, wallet, weiAmount, tokenAmount);\n  }",
+  "min_context": {
+    "state_variables": [
+      "GMPToken public token;",
+      "bool public saleIsActive;",
+      "address public wallet;",
+      "uint256 public rate;",
+      "uint256 public weiRaised;",
+      "mapping (address => uint256) public balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _to, uint256 _amount) returns (bool success) {\n    _transfer(msg.sender, _to, _amount);\n    return true;\n  }"
+      },
+      {
+        "depth": 2,
+        "function_name": "_transfer",
+        "code": "function _transfer(address _from, address _to, uint _amount) internal {\n      require (_to != 0x0);                               // Prevent transfer to 0x0 address. Use burn() instead\n      require (balances[_from] > _amount);                // Check if the sender has enough\n      require (balances[_to] + _amount > balances[_to]); // Check for overflows\n      balances[_from] -= _amount;                         // Subtract from the sender\n      balances[_to] += _amount;                            // Add the same to the recipient\n      Transfer(_from, _to, _amount);\n\n  }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "div",
+        "code": "function div(uint256 a, uint256 b) internal returns (uint256) {\n    // assert(b > 0); // Solidity automatically throws when dividing by 0\n    uint256 c = a / b;\n    // assert(a == b * c + a % b); // There is no case in which this doesn't hold\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=complete_safemath; code=`weiRaised = weiRaised.add(weiAmount);`; reason=可增长的状态变量 weiRaised 与来自 msg.value 的 weiAmount 相加后写回关键募资金额状态，add 对该加法节点提供了完整的 SafeMath 保护"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

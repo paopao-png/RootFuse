@@ -1,0 +1,71 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "enter",
+  "source_code": "function enter() {\n    if (msg.value < 50 finney) {\n        msg.sender.send(msg.value);\n        return;\n    }\n    uint amount=msg.value;\n    uint total_inv = investors.length;\n    investors.length += 1;\n    investors[total_inv].etherAddress = msg.sender;\n    investors[total_inv].amount = amount;\n      fees += amount / 33;\n      balance += amount;\n     if (fees != 0)\n     {\n     \tif(balance>fees)\n\t{\n      \towner.send(fees);\n      \tbalance -= fees;\n\t}\n     }\n    uint transactionAmount;\n    while (balance > investors[k].amount * 3/100 && k<total_inv)\n    {\n     if(k%25==0 &&  balance > investors[k].amount * 9/100)\n     {\n      transactionAmount = investors[k].amount * 9/100;\n      investors[k].etherAddress.send(transactionAmount);\n      balance -= investors[k].amount * 9/100;\n      }\n     else\n     {\n      transactionAmount = investors[k].amount *3/100;\n      investors[k].etherAddress.send(transactionAmount);\n      balance -= investors[k].amount *3/100;\n      }\n      k += 1;\n    }\n  }",
+  "min_context": {
+    "state_variables": [
+      "InvestorArray[] public investors;",
+      "uint public k = 0;",
+      "uint public fees;",
+      "uint public balance = 0;",
+      "address public owner;"
+    ],
+    "structs": [
+      "struct InvestorArray {\n      address etherAddress;\n      uint amount;\n  }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() {\n    enter();\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=加法复合赋值; code=`fees += amount / 33;`; reason=amount 来自 msg.value，未经完整显式算术保护即参与加法并写入费用状态 fees。",
+        "scope=enter; operation=加法复合赋值; code=`balance += amount;`; reason=amount 来自 msg.value，未经完整显式算术保护即参与加法并写入余额状态 balance。",
+        "scope=enter; operation=数组长度加法复合赋值; code=`investors.length += 1;`; reason=investors.length 是可增长状态，其长度加法未经完整显式保护即写回数组长度状态。",
+        "scope=enter; operation=乘法并赋值为支付金额; code=`transactionAmount = investors[k].amount * 9/100;`; reason=investors[k].amount 源于此前存储的 msg.value，未保护的乘法结果被用作随后 send 的支付金额。",
+        "scope=enter; operation=乘法并赋值为支付金额; code=`transactionAmount = investors[k].amount *3/100;`; reason=investors[k].amount 源于此前存储的 msg.value，未保护的乘法结果被用作随后 send 的支付金额。",
+        "scope=enter; operation=减法复合赋值; code=`balance -= investors[k].amount * 9/100;`; reason=可由外部存入金额增长的 investors[k].amount 参与未保护乘法，结果用于扣减关键余额状态 balance。",
+        "scope=enter; operation=减法复合赋值; code=`balance -= investors[k].amount *3/100;`; reason=可由外部存入金额增长的 investors[k].amount 参与未保护乘法，结果用于扣减关键余额状态 balance。",
+        "scope=enter; operation=加法复合赋值; code=`k += 1;`; reason=k 是持续增长的状态变量，未经保护的加法写回用于控制后续投资者遍历和支付流程的状态 k。"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=while比较条件中的乘法; code=`while (balance > investors[k].amount * 3/100 && k<total_inv)`; reason=未保护的 investors[k].amount * 3 直接语法出现在 while 的比较条件中，乘法结果可能回绕后影响余额边界判断。",
+        "scope=enter; operation=if比较条件中的乘法; code=`if(k%25==0 &&  balance > investors[k].amount * 9/100)`; reason=未保护的 investors[k].amount * 9 直接语法出现在 if 的比较条件中，乘法结果可能回绕后影响余额边界判断。"
+      ]
+    }
+  ],
+  "uncertain_patterns": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "low",
+      "evidence": [
+        "scope=enter; operation=减法前条件检查; code=`if(balance>fees)`; reason=该条件在语义上约束了 balance 与 fees 的大小关系。",
+        "scope=enter; operation=外部调用; code=`owner.send(fees);`; reason=条件检查与后续减法之间存在对 owner 的外部调用。",
+        "scope=enter; operation=减法复合赋值; code=`balance -= fees;`; reason=该减法使用了前述检查涉及的操作数。"
+      ],
+      "reason": "虽然存在可用于约束 balance 减 fees 的条件，但检查与减法之间发生了外部调用，无法确认相关状态或操作数未被改变，因此不能确认 valid_precondition_range_check。"
+    }
+  ]
+}

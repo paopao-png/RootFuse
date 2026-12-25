@@ -1,0 +1,89 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "fallback",
+  "source_code": "function() public payable {\n        require(startPreSaleDate <= now && now <= endIcoDate);\n        require(msg.value >= 0.1 ether);\n        require(!crowdsaleFinished);\n        totalCup += msg.value;\n        uint token = evaluateTokens(msg.value, msg.sender);\n        balances[msg.sender] = balances[msg.sender].add(token * 10**18);\n        balances[owner] = balances[owner].sub(token * 10**18);\n        emit Transfer(owner, msg.sender, token * 10**18);\n    }",
+  "min_context": {
+    "state_variables": [
+      "IcoStages Stage;",
+      "bool private crowdsaleFinished;",
+      "uint private startPreSaleDate;",
+      "uint private endPreSaleDate;",
+      "uint public preSaleGoal;",
+      "uint private preSaleRaised;",
+      "uint private startPreIcoDate;",
+      "uint private endPreIcoDate;",
+      "uint public preIcoGoal;",
+      "uint private preIcoRaised;",
+      "uint private startIcoDate;",
+      "uint private endIcoDate;",
+      "uint private icoRaised;",
+      "uint private totalCup;",
+      "uint private price;",
+      "uint private total;",
+      "Benefeciary[] private benefeciary;",
+      "uint private ethersRefund;",
+      "mapping (address => uint256) internal balances;",
+      "address public owner;"
+    ],
+    "structs": [
+      "struct Benefeciary{ // collect all participants of ICO\n        address wallet;\n        uint amount;\n    }"
+    ],
+    "enums": [
+      "enum IcoStages {preSale, preIco, ico}"
+    ],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "evaluateTokens",
+        "code": "function evaluateTokens(uint _value, address _sender) private returns(uint tokens){\n        ethersRefund = 0;\n        uint bonus;\n        uint tokenAvailable;\n        uint stage;\n        (stage,tokenAvailable,bonus) = getCrowdsaleInfo();\n        tokens = _value * price / 10**18; \n        if(bonus != 0){\n            tokens = tokens + (tokens * bonus / 100); // calculate bonus tokens\n        } \n        if(tokenAvailable < tokens){ // if not enough tokens in reserve\n            tokens = tokenAvailable;\n            ethersRefund = _value - (tokens / price * 10**18); // calculate how many ethers will respond to user\n            _sender.transfer(ethersRefund);// payback \n        }\n        owner.transfer(_value - ethersRefund);\n        // Add token value to raised variable\n        if(stage == 0){\n            preSaleRaised += tokens;\n        } else if(stage == 1){\n            preIcoRaised += tokens;\n        } else if(stage == 2){\n            icoRaised += tokens;\n        } \n        addInvestor(_sender, _value);\n        return tokens;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "getCrowdsaleInfo",
+        "code": "function getCrowdsaleInfo() private returns(uint stage, \n                                               uint tokenAvailable, \n                                               uint bonus){\n        // Token calculating\n        if(now <= endPreSaleDate && preSaleRaised < preSaleGoal){\n            Stage = IcoStages.preSale;\n            tokenAvailable = preSaleGoal - preSaleRaised;\n            total -= preSaleRaised;\n            bonus = 0; // insert your bonus value on pre sale phase\n        } else if(startPreIcoDate <= now && now <= endPreIcoDate && preIcoRaised < preIcoGoal){\n            Stage = IcoStages.preIco;\n            tokenAvailable = preIcoGoal - preIcoRaised;\n            total -= preIcoRaised;\n            bonus = 50; // + 50% seems like bonus\n        } else if(startIcoDate <= now && now <= endIcoDate && icoRaised < total){\n            tokenAvailable = total - icoRaised;\n            Stage = IcoStages.ico;\n            bonus = 0;\n        } else {\n            // if ICO has not been started\n            revert();\n        }\n        return (uint(Stage), tokenAvailable, bonus);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "addInvestor",
+        "code": "function addInvestor(address _sender, uint _value) private {\n        Benefeciary memory ben;\n        for(uint i = 0; i < benefeciary.length; i++){\n            if(benefeciary[i].wallet == _sender){\n                benefeciary[i].amount = benefeciary[i].amount + _value - ethersRefund;\n            }\n        }\n        ben.wallet = msg.sender;\n        ben.amount = msg.value - ethersRefund;\n        benefeciary.push(ben);\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 _a, uint256 _b) internal pure returns (uint256) {\n    uint256 c = _a + _b;\n    require(c >= _a);\n\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n    require(_b <= _a);\n    uint256 c = _a - _b;\n\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=加法复合赋值; code=`totalCup += msg.value;`; reason=外部支付输入 msg.value 与可增长状态 totalCup 进行未受保护的加法，并写入累计金额状态",
+        "scope=fallback; operation=乘法并用于余额状态写入; code=`balances[msg.sender] = balances[msg.sender].add(token * 10**18);`; reason=内部调用返回的 token 参与未经 SafeMath 覆盖的原始乘法，乘积进入用户余额这一关键状态写入；外层 add 不保护其参数中的乘法",
+        "scope=fallback; operation=乘法并用于余额状态写入; code=`balances[owner] = balances[owner].sub(token * 10**18);`; reason=token 与常量的原始乘法未受完整保护，乘积进入所有者余额这一关键状态写入；外层 sub 不保护其参数中的乘法",
+        "scope=fallback; operation=乘法并用于转账金额; code=`emit Transfer(owner, msg.sender, token * 10**18);`; reason=token 的未保护乘法结果作为 Transfer 事件中的代币金额输出"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,39 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "withdraw",
+  "source_code": "function withdraw(uint256 amount) external nonReentrant {\n        require(balances[msg.sender] >= amount, \"Insufficient balance\");\n        balances[msg.sender] -= amount;\n        (bool success, ) = payable(msg.sender).call{value: amount}(\"\");\n        require(success, \"Transfer failed\");\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) private balances;",
+      "bool private locked;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier nonReentrant() {\n        require(!locked, \"Reentrant call\");\n        locked = true;\n        _;\n        locked = false;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdraw; operation=前置范围检查; code=`require(balances[msg.sender] >= amount, \"Insufficient balance\");`; reason=该检查在减法前约束同一余额被减数不小于同一减数 amount",
+        "scope=withdraw; operation=受保护减法; code=`balances[msg.sender] -= amount;`; reason=此前置检查直接控制该余额减法，且二者之间相关操作数未改变也不存在外部调用"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

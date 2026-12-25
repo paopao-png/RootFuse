@@ -1,0 +1,36 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "payCharity",
+  "source_code": "function payCharity() payable public {\n      uint256 ethToPay = totalEthCharityCollected -  totalEthCharityRecieved;\n      if(!giveEthCharityAddress.call.value(ethToPay).gas(400000)()) {\n         totalEthCharityRecieved = totalEthCharityRecieved - ethToPay;\n      }\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint totalEthCharityRecieved = 0;",
+      "uint totalEthCharityCollected = 100;",
+      "address public giveEthCharityAddress;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=payCharity; operation=减法; code=`uint256 ethToPay = totalEthCharityCollected -  totalEthCharityRecieved;`; reason=两个累计状态变量的未保护减法结果被计算为待支付金额，可能发生下溢并影响后续支付",
+        "scope=payCharity; operation=转账金额; code=`if(!giveEthCharityAddress.call.value(ethToPay).gas(400000)()) {`; reason=由未保护减法得到的ethToPay直接作为低级调用的转账金额",
+        "scope=payCharity; operation=减法状态写入; code=`totalEthCharityRecieved = totalEthCharityRecieved - ethToPay;`; reason=累计状态变量参与未保护减法，结果直接写回关键的慈善款接收记账状态"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

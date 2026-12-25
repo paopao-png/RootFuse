@@ -1,0 +1,53 @@
+{
+  "solc_version": "^0.4.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "play",
+  "source_code": "function play() payable public {\n        if(msg.sender==owner) throw;\n        if(msg.value<minPlay || msg.value>maxPlay) throw;\n        if(playersAmounts[msg.sender]==0){\n            playersList.push(msg.sender);\n        }\n        uint256 amount;\n        amount=(vMillion-feesPerMillion)*msg.value/vMillion;\n        playersAmounts[msg.sender]=playersAmounts[msg.sender]+amount;\n        jackpot=jackpot+amount;\n        newPlay(block.timestamp, gameNumber, msg.sender, msg.value, amount, playersAmounts[msg.sender], jackpot, target);\n        if(jackpot>=target){\n            _pickWinner();\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public owner;",
+      "uint256 public gameNumber;",
+      "uint256 public feesPerMillion;",
+      "uint256 public nextFeesPerMillion;",
+      "uint256 public jackpot;",
+      "uint256 public target;",
+      "uint256 public nextTarget;",
+      "uint256 public minPlay;",
+      "uint256 public nextMinPlay;",
+      "uint256 public maxPlay;",
+      "uint256 public nextMaxPlay;",
+      "mapping(address => uint256) public playersAmounts;",
+      "address[] public playersList;",
+      "uint256 private vMillion;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_pickWinner",
+        "code": "function _pickWinner() private{\n        uint256 random;\n        random=(uint256(sha256(block.blockhash(block.number-1), block.coinbase, block.difficulty, block.gaslimit, block.number, block.timestamp, msg.data, msg.gas, msg.sender, msg.sig, msg.value))%jackpot)+1;\n        uint256 playerNumber;\n        bool keepGoing;\n        playerNumber=0;\n        keepGoing=true;\n        while(keepGoing && playerNumber<playersList.length){\n            if(random<=playersAmounts[playersList[playerNumber]]){\n                keepGoing=false;\n            }else{\n                random=random-playersAmounts[playersList[playerNumber]];\n                playerNumber=playerNumber+1;\n            }\n        }\n        if(!keepGoing){\n            newWinner(block.timestamp, gameNumber, playersList[playerNumber], jackpot);\n            if(playersList[playerNumber].send(jackpot)){\n                payment(block.timestamp, playersList[playerNumber], jackpot, true);\n            }else{\n                payment(block.timestamp, playersList[playerNumber], jackpot, false);\n            }\n        }\n        target=nextTarget;\n        minPlay=nextMinPlay;\n        maxPlay=nextMaxPlay;\n        feesPerMillion=nextFeesPerMillion;\n        jackpot=0;\n        gameNumber=gameNumber+1;\n        for(uint256 i; i<playersList.length; i++){\n            playersAmounts[playersList[i]]=0;\n        }\n        delete playersList;\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=play; operation=减法、乘法和除法; code=`amount=(vMillion-feesPerMillion)*msg.value/vMillion;`; reason=状态变量 vMillion、feesPerMillion 与外部输入 msg.value 参与未经保护的原始整数运算，减法和乘法可能发生下溢或溢出，计算结果 amount 随后用于关键余额和奖池状态写入",
+        "scope=play; operation=加法及关键余额状态写入; code=`playersAmounts[msg.sender]=playersAmounts[msg.sender]+amount;`; reason=可增长的 playersAmounts[msg.sender] 与由外部输入参与计算得到的 amount 进行未经保护的加法，结果写入玩家金额状态",
+        "scope=play; operation=加法及关键奖池状态写入; code=`jackpot=jackpot+amount;`; reason=可增长的 jackpot 与由外部输入参与计算得到的 amount 进行未经保护的加法，结果写入关键奖池金额状态"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,58 @@
+{
+  "solc_version": "^0.4.23",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transferFrom",
+  "source_code": "function transferFrom(address from, address to, uint256 value) public returns (bool) {\n    require(to != address(0));\n    require(value <= _balances[from]);\n    require(value <= _allowances[from][msg.sender]);\n    _balances[from] = _balances[from].sub(value);\n    _balances[to] = _balances[to].add(value);\n    _allowances[from][msg.sender] = _allowances[from][msg.sender].sub(value);\n    emit Transfer(from, to, value);\n    return true;\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => mapping (address => uint256)) _allowances;",
+      "mapping(address => uint256) _balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=complete_safemath; code=`_balances[from] = _balances[from].sub(value);`; reason=余额减法通过 SafeMath 风格的 sub 完整执行，库实现对减数不大于被减数进行断言",
+        "scope=transferFrom; operation=complete_safemath; code=`_balances[to] = _balances[to].add(value);`; reason=余额加法通过 SafeMath 风格的 add 完整执行，库实现对加法结果进行溢出断言",
+        "scope=transferFrom; operation=complete_safemath; code=`_allowances[from][msg.sender] = _allowances[from][msg.sender].sub(value);`; reason=额度减法通过 SafeMath 风格的 sub 完整执行，库实现对减数不大于被减数进行断言",
+        "scope=transferFrom; operation=valid_precondition_range_check; code=`require(value <= _balances[from]);`; reason=该前置条件使用同一 value 与同一余额被减数，先于对应余额减法执行",
+        "scope=transferFrom; operation=valid_precondition_range_check; code=`_balances[from] = _balances[from].sub(value);`; reason=该余额减法受此前对 value 和 _balances[from] 的范围检查约束，期间相关操作数未改变",
+        "scope=transferFrom; operation=valid_precondition_range_check; code=`require(value <= _allowances[from][msg.sender]);`; reason=该前置条件使用同一 value 与同一额度被减数，先于对应额度减法执行",
+        "scope=transferFrom; operation=valid_precondition_range_check; code=`_allowances[from][msg.sender] = _allowances[from][msg.sender].sub(value);`; reason=该额度减法受此前对 value 和 _allowances[from][msg.sender] 的范围检查约束，期间相关操作数未改变"
+      ],
+      "subtypes": [
+        "complete_safemath",
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,44 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "getCurrentRate",
+  "source_code": "function getCurrentRate() public view returns (uint256) {\n    uint256 elapsedTime = block.timestamp.sub(openingTime);\n    return elapsedTime;\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public openingTime = 10;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=getCurrentRate; operation=SafeMath减法保护; code=`block.timestamp.sub(openingTime)`; reason=时间戳与状态变量的减法通过SafeMath的sub执行，库实现先断言b <= a，再进行减法，覆盖该减法的下溢风险"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

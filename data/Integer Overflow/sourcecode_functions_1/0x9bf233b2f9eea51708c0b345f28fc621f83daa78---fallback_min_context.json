@@ -1,0 +1,62 @@
+{
+  "solc_version": "^0.4.6",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "fallback",
+  "source_code": "function () payable{\n        uint amount = msg.value;\n        uint numTokens = amount / getPrice();\n        if (crowdsaleClosed||now<start||tokensSold+numTokens>maxGoal) throw;\n        balanceOf[msg.sender] = amount;\n        amountRaised += amount;\n        tokensSold+=numTokens;\n        if(!tokenReward.transferFrom(beneficiary, msg.sender, numTokens)) throw;\n        FundTransfer(msg.sender, amount, true);\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public beneficiary = 0x003230bbe64eccd66f62913679c8966cf9f41166;",
+      "uint public maxGoal = 394240000;",
+      "uint public amountRaised;",
+      "uint public start = 1488294000;",
+      "uint public tokensSold;",
+      "uint[4] public deadlines = [1488297600, 1488902400, 1489507200,1490112000];",
+      "uint[4] public prices = [833333333333333, 909090909090909,952380952380952, 1000000000000000];",
+      "token public tokenReward;",
+      "mapping(address => uint256) public balanceOf;",
+      "bool crowdsaleClosed = false;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "getPrice",
+        "code": "function getPrice() constant returns (uint256 price){\n        for(var i = 0; i < deadlines.length; i++)\n            if(now<deadlines[i])\n                return prices[i];\n        return prices[prices.length-1];//should never be returned, but to be sure to not divide by 0\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address sender, address receiver, uint amount) returns(bool success){  }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=加法复合赋值; code=`amountRaised += amount;`; reason=外部支付输入msg.value赋给amount后参与未受保护的加法，并写入关键募集金额状态amountRaised",
+        "scope=fallback; operation=加法复合赋值; code=`tokensSold+=numTokens;`; reason=由外部支付金额计算得到的numTokens与可增长状态tokensSold进行未受保护加法，并写入关键已售代币数量状态",
+        "scope=fallback; operation=加法边界条件; code=`tokensSold+numTokens>maxGoal`; reason=可增长状态tokensSold与由外部支付输入导出的numTokens进行原始加法，结果用于关键销售上限条件；在该编译版本约束下没有默认溢出检查"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=条件中的原始加法; code=`tokensSold+numTokens>maxGoal`; reason=原始加法直接出现在if条件的比较中，tokensSold与numTokens相加后若回绕可能改变相对于maxGoal的边界判断结果"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

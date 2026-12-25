@@ -1,0 +1,24 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "getState",
+  "source_code": "function getState() public constant returns (State) {\n    if (block.timestamp < startsAt) {\n        return State.PreFunding;\n    } else {\n        return State.Funding;\n    }\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint public startsAt;"
+    ],
+    "structs": [],
+    "enums": [
+      "enum State { PreFunding, Funding}"
+    ],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,53 @@
+{
+  "solc_version": "^0.4.15",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transferFrom",
+  "source_code": "function transferFrom(address _from, address _to, uint256 _value) returns (bool) {\n        var _allowance = allowed[_from][msg.sender];\n        balances[_to] = balances[_to].add(_value);\n        balances[_from] = balances[_from].sub(_value);\n        allowed[_from][msg.sender] = _allowance.sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => mapping (address => uint256)) allowed;",
+      "mapping(address => uint256) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=complete_safemath; code=`balances[_to] = balances[_to].add(_value);`; reason=余额增加使用 SafeMath 风格的 add 完整覆盖加法节点",
+        "scope=transferFrom; operation=complete_safemath; code=`balances[_from] = balances[_from].sub(_value);`; reason=余额减少使用 SafeMath 风格的 sub 完整覆盖减法节点",
+        "scope=transferFrom; operation=complete_safemath; code=`allowed[_from][msg.sender] = _allowance.sub(_value);`; reason=授权额度减少使用 SafeMath 风格的 sub 完整覆盖减法节点"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

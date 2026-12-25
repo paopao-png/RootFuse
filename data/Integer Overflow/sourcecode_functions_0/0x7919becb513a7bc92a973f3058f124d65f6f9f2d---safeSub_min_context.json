@@ -1,0 +1,45 @@
+{
+  "solc_version": "^0.4.21",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "safeSub",
+  "source_code": "function safeSub(uint a, uint b) pure internal returns (uint) {\n        assert(b <= a);\n        return a - b;\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _to, uint _value) public returns (bool success) {\n        balances[msg.sender] = safeSub(balances[msg.sender], _value);\n        balances[_to] = safeAdd(balances[_to], _value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address _from, address _to, uint _value) public returns (bool success) {\n        var _allowance = allowed[_from][msg.sender];\n\n        balances[_to] = safeAdd(balances[_to], _value);\n        balances[_from] = safeSub(balances[_from], _value);\n        allowed[_from][msg.sender] = safeSub(_allowance, _value);\n        Transfer(_from, _to, _value);\n        return true;\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=safeSub; operation=valid_precondition_range_check; code=`assert(b <= a);`; reason=该断言在减法执行前约束同一被减数a与减数b，保证b不大于a",
+        "scope=safeSub; operation=受保护的减法; code=`return a - b;`; reason=该减法紧随对相同操作数的有效前置范围检查，能够避免下溢"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

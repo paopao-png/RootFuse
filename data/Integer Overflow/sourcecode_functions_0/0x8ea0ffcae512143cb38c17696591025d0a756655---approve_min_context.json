@@ -1,0 +1,30 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "approve",
+  "source_code": "function approve(address _spender, uint256 _value) moreThanZero(_value) public\n    returns (bool success) {\n        allowance[msg.sender][_spender] = _value;\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => mapping (address => uint256)) public allowance;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier moreThanZero(uint256 _value){\n        if (_value <= 0){\n            revert();\n        }\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "approveAndCall",
+        "code": "function approveAndCall(address _spender, uint256 _amount, bytes _extraData) public returns (bool success) {\n        require(approve(_spender, _amount));\n        ApproveAndCallReceiver(_spender).receiveApproval(\n        msg.sender,\n        _amount,\n        this,\n        _extraData\n        );\n\n        return true;\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

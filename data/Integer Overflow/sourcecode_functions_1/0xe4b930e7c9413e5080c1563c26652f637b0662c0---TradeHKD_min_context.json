@@ -1,0 +1,37 @@
+{
+  "solc_version": "^0.4.17",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "TradeHKD",
+  "source_code": "function TradeHKD() public onlyOwner{\n        balances[MAIN_HOLDER_ADDR]+=TotalTokenSupply;\n        Transfer(0,MAIN_HOLDER_ADDR,TotalTokenSupply);\n      }",
+  "min_context": {
+    "state_variables": [
+      "uint TotalTokenSupply=1*(10**8)* (10**decimals);",
+      "address public constant MAIN_HOLDER_ADDR=0xD8B213E9107378caCF5e700E26b07dd652077F8E;",
+      "mapping (address => uint256) balances;",
+      "address public owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner() {\n    require(msg.sender == owner);\n    _;\n  }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=TradeHKD; operation=+=; code=`balances[MAIN_HOLDER_ADDR]+=TotalTokenSupply;`; reason=余额状态参与未受保护的加法，结果直接写回 balances 的关键余额位置；solc_version 为 ^0.4.17，不能提供 Solidity 0.8+ 默认算术检查，且目标函数中不存在针对该加法的 SafeMath 或有效运算前范围检查。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,56 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "Enter",
+  "source_code": "function Enter() {\nif (msg.value < 2 ether)\n{\nuint PRE_payout;\nuint PRE_amount=msg.value;\nowner.send(PRE_amount/100);\ntotalpaidout+=PRE_amount/100;\nPRE_amount-=PRE_amount/100;\nif(investors.length !=0 && PRE_amount !=0)\n{\nfor(uint PRE_i=0; PRE_i<investors.length;PRE_i++)\n{\nPRE_payout = PRE_amount * investors[PRE_i].amount /totaldeposited;\ninvestors[PRE_i].etherAddress.send(PRE_payout);\ntotalpaidout += PRE_payout;\ntotaldividends+=PRE_payout;\n}\nMessage_To_Investors=\"Dividends have been paid out!\";\n}\n}\nelse\n{\nuint amount=msg.value;\nfees = amount / 100;\ntotaldeposited+=amount;\namount-=amount/100;\nbalance += amount;\nbool alreadyinvestor =false;\nuint alreadyinvestor_id;\nfor(uint i=0; i<investors.length;i++)\n{\nif( msg.sender== investors[i].etherAddress)\n{\nalreadyinvestor=true;\nalreadyinvestor_id=i;\nbreak;\n}\n}\nif(alreadyinvestor==false)\n{\ntotal_investors=investors.length+1;\ninvestors.length += 1;\ninvestors[investors.length-1].etherAddress = msg.sender;\ninvestors[investors.length-1].amount = amount;\nMessage_To_Investors=\"New Investor has joined us!\";\n}\nelse\n{\ninvestors[alreadyinvestor_id].amount += amount;\n}\nif (fees != 0)\n{\nowner.send(fees);\ntotalpaidout+=fees;\n}\n}\n}",
+  "min_context": {
+    "state_variables": [
+      "InvestorArray[] public investors;",
+      "uint public total_investors=0;",
+      "uint public fees=0;",
+      "uint public balance = 0;",
+      "uint public totaldeposited=0;",
+      "uint public totalpaidout=0;",
+      "uint public totaldividends=0;",
+      "string public Message_To_Investors=\"Welcome to EthVenturesFinal! New and improved! All bugs fixed!\";",
+      "address public owner;"
+    ],
+    "structs": [
+      "struct InvestorArray {\naddress etherAddress;\nuint amount;\n//float percentage_ownership; // doesnt work, ethereum doesnt allow float point precision yet\n}"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() {\nEnter();\n}"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=Enter; operation=状态累计加法; code=`totalpaidout+=PRE_amount/100;`; reason=PRE_amount 由 msg.value 赋值而来，未经完整 SafeMath 或运算前上界检查即参与加法并写入累计支付金额状态变量",
+        "scope=Enter; operation=乘法计算支付金额; code=`PRE_payout = PRE_amount * investors[PRE_i].amount /totaldeposited;`; reason=来自 msg.value 的 PRE_amount 与可增长投资者状态中的 amount 相乘，原始乘法结果用于后续支付和金额状态累计",
+        "scope=Enter; operation=状态累计加法; code=`totalpaidout += PRE_payout;`; reason=PRE_payout 源自未经保护的乘法计算，原始加法结果写入累计支付金额状态变量",
+        "scope=Enter; operation=状态累计加法; code=`totaldividends+=PRE_payout;`; reason=PRE_payout 源自未经保护的乘法计算，原始加法结果写入累计分红金额状态变量",
+        "scope=Enter; operation=状态累计加法; code=`totaldeposited+=amount;`; reason=amount 由 msg.value 赋值而来，未经完整 SafeMath 或运算前范围检查即累加到总存款状态变量",
+        "scope=Enter; operation=余额状态加法; code=`balance += amount;`; reason=amount 由 msg.value 派生，原始加法结果写入余额状态变量",
+        "scope=Enter; operation=投资金额加法; code=`investors[alreadyinvestor_id].amount += amount;`; reason=amount 由 msg.value 洍生，原始加法结果写入投资者的金额状态字段",
+        "scope=Enter; operation=投资者计数加法; code=`total_investors=investors.length+1;`; reason=可增长的 investors.length 参与未经保护的加法，结果写入投资者总数状态变量",
+        "scope=Enter; operation=状态累计加法; code=`totalpaidout+=fees;`; reason=fees 由外部支付值 msg.value 派生，未经完整 SafeMath 或运算前范围检查即累加到累计支付金额状态变量"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

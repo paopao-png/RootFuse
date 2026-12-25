@@ -1,0 +1,66 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "_addTokenTo",
+  "source_code": "function _addTokenTo(address to, uint256 tokenId) internal {\n    require(_tokenOwner[tokenId] == address(0));\n    _tokenOwner[tokenId] = to;\n    _ownedTokensCount[to] = _ownedTokensCount[to].add(1);\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping (uint256 => address) private _tokenOwner;",
+      "mapping (address => uint256) private _ownedTokensCount;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(\n    address from,\n    address to,\n    uint256 tokenId\n  )\n    public\n  {\n    require(_isApprovedOrOwner(msg.sender, tokenId));\n    require(to != address(0));\n\n    _clearApproval(from, tokenId);\n    _removeTokenFrom(from, tokenId);\n    _addTokenTo(to, tokenId);\n\n    emit Transfer(from, to, tokenId);\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_mint",
+        "code": "function _mint(address to, uint256 tokenId) internal {\n    require(to != address(0));\n    _addTokenTo(to, tokenId);\n    emit Transfer(address(0), to, tokenId);\n  }"
+      },
+      {
+        "depth": 2,
+        "function_name": "safeTransferFrom",
+        "code": "function safeTransferFrom(\n    address from,\n    address to,\n    uint256 tokenId,\n    bytes _data\n  )\n    public\n  {\n    transferFrom(from, to, tokenId);\n    // solium-disable-next-line arg-overflow\n    require(_checkAndCallSafeTransfer(from, to, tokenId, _data));\n  }"
+      },
+      {
+        "depth": 2,
+        "function_name": "mint",
+        "code": "function mint(address _beneficiary) public returns(bool) {\n        require(deployerHash == keccak256(bytecodeAt(msg.sender)));\n        _mint(_beneficiary, uint256(msg.sender));\n        return true;\n    }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    require(c >= a);\n\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=_addTokenTo; operation=complete_safemath; code=`_ownedTokensCount[to] = _ownedTokensCount[to].add(1);`; reason=可增长的地址持币计数通过 SafeMath 风格的 add 完成加法，关键加法节点由安全运算覆盖后写回状态变量。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

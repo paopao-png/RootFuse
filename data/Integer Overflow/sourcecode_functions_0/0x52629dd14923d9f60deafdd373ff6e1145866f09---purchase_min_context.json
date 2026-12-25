@@ -1,0 +1,58 @@
+{
+  "solc_version": "^0.4.19",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "purchase",
+  "source_code": "function purchase(uint256 _tokenId) public payable {\n    address oldOwner = cityIndexToOwner[_tokenId];\n    address newOwner = msg.sender;\n    uint256 sellingPrice = cityIndexToPrice[_tokenId];\n    require(oldOwner != newOwner);\n    require(_addressNotNull(newOwner));\n    require(msg.value >= sellingPrice);\n    uint256 payment = uint256(SafeMath.div(SafeMath.mul(sellingPrice, 94), 100));\n    uint256 purchaseExcess = SafeMath.sub(msg.value, sellingPrice);\n    if (sellingPrice < firstStepLimit) {\n      cityIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 200), 94);\n    } else if (sellingPrice < secondStepLimit) {\n      cityIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 120), 94);\n    } else {\n      cityIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 115), 94);\n    }\n    _transfer(oldOwner, newOwner, _tokenId);\n    if (oldOwner != address(this)) {\n      oldOwner.transfer(payment);\n    }\n    TokenSold(_tokenId, sellingPrice, cityIndexToPrice[_tokenId], oldOwner, newOwner, citys[_tokenId].name);\n    msg.sender.transfer(purchaseExcess);\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint256 private firstStepLimit =  0.053613 ether;",
+      "uint256 private secondStepLimit = 0.564957 ether;",
+      "mapping (uint256 => address) public cityIndexToOwner;",
+      "mapping (address => uint256) private ownershipTokenCount;",
+      "mapping (uint256 => address) public cityIndexToApproved;",
+      "mapping (uint256 => uint256) private cityIndexToPrice;",
+      "City[] private citys;"
+    ],
+    "structs": [
+      "struct City {\n    string name;\n  }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_addressNotNull",
+        "code": "function _addressNotNull(address _to) private pure returns (bool) {\n    return _to != address(0);\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_transfer",
+        "code": "function _transfer(address _from, address _to, uint256 _tokenId) private {\n    // Since the number of citys is capped to 2^32 we can't overflow this\n    ownershipTokenCount[_to]++;\n    //transfer ownership\n    cityIndexToOwner[_tokenId] = _to;\n\n    // When creating new citys _from is 0x0, but we can't account that address.\n    if (_from != address(0)) {\n      ownershipTokenCount[_from]--;\n      // clear any previously approved ownership exchange\n      delete cityIndexToApproved[_tokenId];\n    }\n\n    // Emit the transfer event.\n    Transfer(_from, _to, _tokenId);\n  }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=purchase; operation=complete_safemath; code=`uint256 payment = uint256(SafeMath.div(SafeMath.mul(sellingPrice, 94), 100));`; reason=支付金额计算中的乘法和除法均由 SafeMath.mul 与 SafeMath.div 完整覆盖",
+        "scope=purchase; operation=complete_safemath; code=`uint256 purchaseExcess = SafeMath.sub(msg.value, sellingPrice);`; reason=退款金额计算中的减法由 SafeMath.sub 保护",
+        "scope=purchase; operation=complete_safemath; code=`cityIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 200), 94);`; reason=价格状态写入前的乘法和除法均由 SafeMath.mul 与 SafeMath.div 完整覆盖",
+        "scope=purchase; operation=complete_safemath; code=`cityIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 120), 94);`; reason=价格状态写入前的乘法和除法均由 SafeMath.mul 与 SafeMath.div 完整覆盖",
+        "scope=purchase; operation=complete_safemath; code=`cityIndexToPrice[_tokenId] = SafeMath.div(SafeMath.mul(sellingPrice, 115), 94);`; reason=价格状态写入前的乘法和除法均由 SafeMath.mul 与 SafeMath.div 完整覆盖"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

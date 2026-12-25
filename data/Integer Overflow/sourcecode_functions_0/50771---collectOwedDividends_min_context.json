@@ -1,0 +1,52 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "collectOwedDividends",
+  "source_code": "function collectOwedDividends() public returns (uint amount) {\n        amount = creditedPoints[msg.sender] / 100;\n        creditedPoints[msg.sender] = creditedPoints[msg.sender].sub(amount);\n        require(msg.sender.call.value(amount)());\n        dividendsCollected = dividendsCollected.add(amount);\n        return dividendsCollected;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) creditedPoints;",
+      "uint dividendsCollected;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=collectOwedDividends; operation=complete_safemath; code=`creditedPoints[msg.sender] = creditedPoints[msg.sender].sub(amount);`; reason=对积分状态的减法通过 SafeMath 风格的 sub 执行，库实现会断言减数不大于被减数",
+        "scope=collectOwedDividends; operation=complete_safemath; code=`dividendsCollected = dividendsCollected.add(amount);`; reason=对累计已收分红状态的加法通过 SafeMath 风格的 add 执行，库实现会验证加法结果未小于原操作数"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

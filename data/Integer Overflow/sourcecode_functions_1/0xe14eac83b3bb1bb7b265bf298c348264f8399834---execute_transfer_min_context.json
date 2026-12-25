@@ -1,0 +1,46 @@
+{
+  "solc_version": "^0.4.21",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "execute_transfer",
+  "source_code": "function execute_transfer(uint transfer_amount) internal {\n    uint major_fee = transfer_amount * 21 / 1035;\n    uint minor_fee = transfer_amount * 14 / 1035;\n    require(major_partner_address.call.gas(gas).value(major_fee)());\n    require(minor_partner_address.call.gas(gas).value(minor_fee)());\n    uint purchase_amount = transfer_amount - major_fee - minor_fee;\n    require(purchase_address.call.gas(gas).value(purchase_amount)());\n  }",
+  "min_context": {
+    "state_variables": [
+      "address public purchase_address = 0xcc04AF825eEf340e99710D4366e3021F8d82F42A;",
+      "address public major_partner_address = 0x212286e36Ae998FAd27b627EB326107B3aF1FeD4;",
+      "address public minor_partner_address = 0x515962688858eD980EB2Db2b6fA2802D9f620C6d;",
+      "uint public gas = 1000;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() payable public {\n    execute_transfer(msg.value);\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=execute_transfer; operation=乘法与除法; code=`uint major_fee = transfer_amount * 21 / 1035;`; reason=transfer_amount 可由调用链中的 msg.value 传入，原始乘法结果用于计算支付金额，且源码未使用 SafeMath 或运算前范围检查",
+        "scope=execute_transfer; operation=转账金额; code=`require(major_partner_address.call.gas(gas).value(major_fee)());`; reason=由未保护算术得到的 major_fee 被作为 value 转账金额传入关键资金转移调用",
+        "scope=execute_transfer; operation=乘法与除法; code=`uint minor_fee = transfer_amount * 14 / 1035;`; reason=transfer_amount 可由调用链中的 msg.value 传入，原始乘法结果用于计算支付金额，且源码未使用 SafeMath 或运算前范围检查",
+        "scope=execute_transfer; operation=转账金额; code=`require(minor_partner_address.call.gas(gas).value(minor_fee)());`; reason=由未保护算术得到的 minor_fee 被作为 value 转账金额传入关键资金转移调用",
+        "scope=execute_transfer; operation=减法; code=`uint purchase_amount = transfer_amount - major_fee - minor_fee;`; reason=外部可控 transfer_amount 及由其计算的费用参与原始连续减法，结果用于计算支付金额，且不存在对应的运算前下溢范围检查",
+        "scope=execute_transfer; operation=转账金额; code=`require(purchase_address.call.gas(gas).value(purchase_amount)());`; reason=由未保护减法得到的 purchase_amount 被作为 value 转账金额传入关键资金转移调用"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

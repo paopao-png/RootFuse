@@ -1,0 +1,58 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transferFromAndLock",
+  "source_code": "function transferFromAndLock(address _from, address _to, uint256 _value, uint256 _lockValue, uint _step) transable public returns (bool success) {\n        uint256 _allowance = allowance[_from][msg.sender];\n        require (_value <= _allowance);\n        require(_to != 0x0);\n        require(_value <= balanceOf[_from]);\n        allowance[_from][msg.sender] -= _value;\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        emit Transfer(_from, _to, _value);\n        freeze(_to, _lockValue, _step);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (uint => uint256[]) public freezeOf;",
+      "mapping (address => uint256) public freezeOfUser;",
+      "bool public transfersEnabled = true;",
+      "mapping (address => uint256) public balanceOf;",
+      "mapping (address => mapping (address => uint256)) public allowance;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier transable(){\n      require(transfersEnabled);\n      _;\n  }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "freeze",
+        "code": "function freeze(address _user, uint256 _value, uint _step) internal returns (bool success) {\n        require(balanceOf[_user] >= _value);\n        balanceOf[_user] -= _value;\n        freezeOfUser[_user] += _value;\n        freezeOf[_step].push(uint256(_user)<<92|_value);\n        emit Freeze(_user, _value);\n        return true;\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFromAndLock; operation=加法复合赋值; code=`balanceOf[_to] += _value;`; reason=函数参数_value直接参与未受保护的加法，并将结果写入余额状态balanceOf[_to]；solc版本^0.4.24不提供默认算术检查，且此前检查不约束该接收方余额加法不会溢出"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFromAndLock; operation=减法前置范围检查; code=`require (_value <= _allowance);`; reason=该检查在减法前约束同一减数_value不大于被减数_allowance",
+        "scope=transferFromAndLock; operation=受保护减法; code=`allowance[_from][msg.sender] -= _value;`; reason=该减法使用已由前置检查约束的_allowance和_value，且二者在检查后至运算前未改变",
+        "scope=transferFromAndLock; operation=减法前置范围检查; code=`require(_value <= balanceOf[_from]);`; reason=该检查在减法前约束同一减数_value不大于被减数balanceOf[_from]",
+        "scope=transferFromAndLock; operation=受保护减法; code=`balanceOf[_from] -= _value;`; reason=该减法使用已由前置检查约束的balanceOf[_from]和_value，且二者在检查后至运算前未改变"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

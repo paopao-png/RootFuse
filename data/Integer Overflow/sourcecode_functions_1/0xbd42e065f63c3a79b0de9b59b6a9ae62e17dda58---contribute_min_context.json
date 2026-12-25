@@ -1,0 +1,55 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "contribute",
+  "source_code": "function contribute() public payable {\n        require(enabled);\n        require(tx.gasprice <= gasPriceMaximum);\n        address sender = msg.sender;\n        require(registered[sender]);\n        uint256 value = msg.value;\n        uint256 balance = balances[sender] + value;\n        require(balance >= contributionMinimum);\n        require(balance <= contributionMaximum);\n        require(total + value <= cap);\n        balances[sender] = balance;\n        total += value;\n        Contribution(sender, value);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public cap;",
+      "uint256 public contributionMinimum;",
+      "uint256 public contributionMaximum;",
+      "uint256 public gasPriceMaximum;",
+      "bool enabled;",
+      "uint256 total;",
+      "mapping (address => bool) public registered;",
+      "mapping (address => uint256) public balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function () external payable {\n        contribute();\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=contribute; operation=加法; code=`uint256 balance = balances[sender] + value;`; reason=可增长的余额状态与msg.value参与未经保护的加法，结果随后用于余额状态写入",
+        "scope=contribute; operation=状态写入; code=`balances[sender] = balance;`; reason=前述加法结果被写入用户余额这一关键状态",
+        "scope=contribute; operation=复合加法赋值; code=`total += value;`; reason=msg.value参与未经保护的加法并直接写入总额这一关键状态"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=contribute; operation=边界条件加法比较; code=`require(total + value <= cap);`; reason=未经保护的total与msg.value加法直接位于require比较条件中，回绕后的结果可能影响上限检查"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

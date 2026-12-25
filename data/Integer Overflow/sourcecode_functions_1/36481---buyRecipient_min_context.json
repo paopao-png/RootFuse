@@ -1,0 +1,36 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "buyRecipient",
+  "source_code": "function buyRecipient(address recipient) payable {\n        uint tokens = msg.value * block.timestamp;\n        balances[recipient] = balances[recipient] + tokens;\n        amountRaised = amountRaised + msg.value;\n        if (!founder.call.value(msg.value)()) revert();\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public founder;",
+      "uint public amountRaised = 0;",
+      "mapping(address => uint) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=buyRecipient; operation=乘法; code=`uint tokens = msg.value * block.timestamp;`; reason=外部可控的msg.value与区块时间戳参与未经保护的整数乘法，结果tokens随后用于余额状态更新",
+        "scope=buyRecipient; operation=加法并写入余额状态; code=`balances[recipient] = balances[recipient] + tokens;`; reason=由外部输入参与计算得到的tokens参与未经保护的加法，结果写入关键余额状态",
+        "scope=buyRecipient; operation=加法并写入募集金额状态; code=`amountRaised = amountRaised + msg.value;`; reason=外部可控的msg.value参与未经保护的整数加法，结果写入关键募集金额状态"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

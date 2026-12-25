@@ -1,0 +1,42 @@
+{
+  "solc_version": "^0.4.4",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "burn",
+  "source_code": "function burn(uint256 _value) public returns (bool success) {\n        require(balances[msg.sender] >= _value*1000000000000000000);\n        balances[msg.sender] -= _value*1000000000000000000;\n        totalSupply -= _value*1000000000000000000;\n        Burn(msg.sender, _value*1000000000000000000);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) balances;",
+      "uint256 public totalSupply;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=乘法后用于余额状态扣减; code=`balances[msg.sender] -= _value*1000000000000000000;`; reason=函数参数 _value 参与未受保护的乘法，乘积直接用于关键余额状态写入，^0.4.4 不保证编译器默认溢出检查",
+        "scope=burn; operation=乘法后用于总供应量状态扣减; code=`totalSupply -= _value*1000000000000000000;`; reason=函数参数 _value 参与未受保护的乘法，乘积直接用于关键 totalSupply 状态写入，且没有针对 totalSupply 减法的运算前范围检查"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=比较条件中的原始乘法; code=`require(balances[msg.sender] >= _value*1000000000000000000);`; reason=未保护的乘法直接出现在 require 比较条件中，_value 很大时乘积可能先回绕再参与余额边界判断"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,43 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "voteOnProposal",
+  "source_code": "function voteOnProposal(bool voteFor) external {\n        require((block.timestamp - currentProposal.timestamp) <= proposalLife);\n    }",
+  "min_context": {
+    "state_variables": [
+      "Proposal public currentProposal;",
+      "uint256 constant proposalLife = 7 days;"
+    ],
+    "structs": [
+      "struct Proposal{\n        uint256 timestamp;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=voteOnProposal; operation=减法并用于关键条件; code=`require((block.timestamp - currentProposal.timestamp) <= proposalLife);`; reason=区块时间戳与状态变量时间戳进行未经保护的原始减法，结果直接用于决定投票是否通过的require关键条件；^0.4.24不提供Solidity 0.8+默认算术检查。"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=voteOnProposal; operation=比较条件中的原始减法; code=`require((block.timestamp - currentProposal.timestamp) <= proposalLife);`; reason=未经保护的减法表达式直接语法性地位于require比较条件中，若区块时间戳小于状态时间戳则减法结果可能回绕后参与边界判断。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

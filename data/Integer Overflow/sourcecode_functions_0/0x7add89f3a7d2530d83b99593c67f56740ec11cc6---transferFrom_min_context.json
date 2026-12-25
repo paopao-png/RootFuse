@@ -1,0 +1,72 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transferFrom",
+  "source_code": "function transferFrom(address from, address to, uint256 value)\n        public\n        isNotFreezed\n        returns (bool) {\n        _allowed[from][msg.sender] = _allowed[from][msg.sender].sub(value);\n        _transfer(from, to, value);\n        _recordNewTokenHolder(to);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "bool public isFreezed = false;",
+      "address[] public holders;",
+      "mapping(address => uint32) indexOfHolders;",
+      "mapping (address => uint256) internal _balances;",
+      "mapping (address => mapping (address => uint256)) internal _allowed;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier isNotFreezed() {\n        require(!isFreezed);\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_transfer",
+        "code": "function _transfer(address from, address to, uint256 value) internal {\n        require(to != address(0));\n\n        _balances[from] = _balances[from].sub(value);\n        _balances[to] = _balances[to].add(value);\n        emit Transfer(from, to, value);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_recordNewTokenHolder",
+        "code": "function _recordNewTokenHolder(address holder) internal {\n        // Record new holder\n        if (!isTokenHolder(holder)) {\n            holders.push(holder);\n            indexOfHolders[holder] = uint32(holders.length);\n            \n            emit RecordNewTokenHolder(holder);\n        }\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "isTokenHolder",
+        "code": "function isTokenHolder(address addr) public view returns(bool) {\n        return indexOfHolders[addr] > 0;        \n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    require(b <= a);\n    uint256 c = a - b;\n\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    require(c >= a);\n\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=SafeMath减法保护; code=`_allowed[from][msg.sender] = _allowed[from][msg.sender].sub(value);`; reason=授权额度的减法通过SafeMath风格的sub执行，覆盖了该关键减法的下溢风险。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

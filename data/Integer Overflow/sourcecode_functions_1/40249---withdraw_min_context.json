@@ -1,0 +1,36 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "withdraw",
+  "source_code": "function withdraw(uint256 tokens) {\n        uint256 price = tokens * tokenPrice;\n        tokenBalance -= price;\n        if(!owner.call.value(price)()) throw;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 tokenBalance;",
+      "address owner;",
+      "uint256 tokenPrice;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdraw; operation=乘法; code=`uint256 price = tokens * tokenPrice;`; reason=函数参数 tokens 与状态变量 tokenPrice 进行未受保护的原始乘法，结果 price 用于后续关键余额扣减和转账金额",
+        "scope=withdraw; operation=余额扣减; code=`tokenBalance -= price;`; reason=由上述未保护乘法得到的 price 被用于状态变量 tokenBalance 的原始减法写入，且没有对 price 与 tokenBalance 的有效运算前范围检查",
+        "scope=withdraw; operation=转账金额; code=`if(!owner.call.value(price)()) throw;`; reason=由未受保护乘法得到的 price 被作为 value 调用的转账金额，属于关键金额去向"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

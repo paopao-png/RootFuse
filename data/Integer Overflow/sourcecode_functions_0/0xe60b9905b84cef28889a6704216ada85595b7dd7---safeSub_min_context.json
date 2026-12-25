@@ -1,0 +1,60 @@
+{
+  "solc_version": "^0.4.21",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "safeSub",
+  "source_code": "function safeSub(uint a, uint b) pure internal returns(uint) {\n\t\tassert(b <= a);\n\t\treturn a - b;\n\t}",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "deposit",
+        "code": "function deposit(uint value, uint allowedMax, uint8 v, bytes32 r, bytes32 s) public depositPhase {\n    require(verifySignature(msg.sender, allowedMax, v, r, s));\n    if (addDeposit(msg.sender, value, numHolders, allowedMax))\n      numHolders = safeAdd(numHolders, 1);\n    totalStakes = safeSub(safeAdd(totalStakes, value), depositGasCost);\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "batchAssignment",
+        "code": "function batchAssignment(address[] to, uint[] value) public onlyAuthorized depositPhase {\n    require(to.length == value.length);\n    require(to.length <= maxBatchAssignment);\n    uint newTotalStakes = totalStakes;\n    uint numSH = numHolders;\n    for (uint8 i = 0; i < to.length; i++) {\n      newTotalStakes = safeSub(safeAdd(newTotalStakes, value[i]), depositGasCost);\n      if(addDeposit(to[i], value[i], numSH, 0))\n        numSH = safeAdd(numSH, 1);//save gas costs by increasing a memory variable instead of the storage variable per iteration\n    }\n    numHolders = numSH;\n    //rollback if more tokens have been assigned than the contract possesses\n    assert(newTotalStakes < tokenBalance());\n    totalStakes = newTotalStakes;\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "addDeposit",
+        "code": "function addDeposit(address to, uint value, uint numSH, uint allowedMax) internal returns (bool newHolder) {\n    require(value > 0);\n    uint newStake = safeSub(safeAdd(stakes[to], value), depositGasCost);\n    require(newStake >= minStakingAmount);\n    if(allowedMax > 0){//if allowedMax > 0 the caller is the user himself\n      require(newStake <= allowedMax);\n      assert(token.transferFrom(to, address(this), value));\n    }\n    if(stakes[to] == 0){\n      addHolder(to, numSH);\n      newHolder = true;\n    }\n    stakes[to] = newStake;\n    emit StakeUpdate(to, newStake);\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "closeCycle",
+        "code": "function closeCycle(uint value) public onlyAuthorized bankrollPhase {\n    require(tokenBalance() >= value);\n    finalStakes[cycle] = safeSub(value, safeMul(updateGasCost, numHolders)/100);//updateGasCost is using 2 decimals\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "removeHolder",
+        "code": "function removeHolder(address holder, uint index) internal{\n    require(stakeholders[index] == holder);\n    numHolders = safeSub(numHolders, 1);\n    stakeholders[index] = stakeholders[numHolders];\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=safeSub; operation=运算前范围检查; code=`assert(b <= a);`; reason=断言在减法前约束同一减数b不大于被减数a，可防止随后减法下溢",
+        "scope=safeSub; operation=受保护的减法; code=`return a - b;`; reason=该减法使用的a和b在此前断言后未被改变，因此受到有效的运算前范围检查保护"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

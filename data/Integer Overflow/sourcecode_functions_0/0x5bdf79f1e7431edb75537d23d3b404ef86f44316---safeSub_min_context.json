@@ -1,0 +1,56 @@
+{
+  "solc_version": "^0.4.6",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "safeSub",
+  "source_code": "function safeSub(uint a, uint b) internal returns (uint) {\n    assert(b <= a);\n    return a - b;\n  }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "assert",
+        "code": "function assert(bool assertion) internal {\n    if (!assertion) throw;\n  }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _to, uint256 _value) returns (bool success){\n        if (now < startTime) throw; //check if the crowdsale is already over\n        if (locked[msg.sender][getInterval()] >= balanceOf[msg.sender] || balanceOf[msg.sender]-locked[msg.sender][getInterval()] < _value) throw;   // Check if the sender has enough\n        balanceOf[msg.sender] = safeSub(balanceOf[msg.sender],_value);                     // Subtract from the sender\n        balanceOf[_to] = safeAdd(balanceOf[_to],_value);                            // Add the same to the recipient\n        Transfer(msg.sender, _to, _value);                   // Notify anyone listening that this transfer took place\n        return true;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n        if (now < startTime && _from!=owner) throw; //check if the crowdsale is already over\n        if (locked[_from][getInterval()] >= balanceOf[_from] || balanceOf[_from]-locked[_from][getInterval()] < _value) throw;     // Check if the sender has enough\n        var _allowance = allowance[_from][msg.sender];\n        balanceOf[_from] = safeSub(balanceOf[_from],_value); // Subtract from the sender\n        balanceOf[_to] = safeAdd(balanceOf[_to],_value);     // Add the same to the recipient\n        allowance[_from][msg.sender] = safeSub(_allowance,_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "burn",
+        "code": "function burn(){\n    \t//if tokens have not been burned already and the ICO ended\n    \tif(!burned && now>startTime){\n    \t\tuint difference = safeSub(balanceOf[owner], 60000000);//checked for overflow above\n    \t\tbalanceOf[owner] = 60000000;\n    \t\ttotalSupply = safeSub(totalSupply, difference);\n    \t\tburned = true;\n    \t}\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=safeSub; operation=前置范围检查; code=`assert(b <= a);`; reason=该断言在减法执行前约束同一减数 b 不大于被减数 a。",
+        "scope=safeSub; operation=减法; code=`return a - b;`; reason=该减法紧随有效前置范围检查执行，且 a 与 b 在两者之间未被改变，因此可避免下溢。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

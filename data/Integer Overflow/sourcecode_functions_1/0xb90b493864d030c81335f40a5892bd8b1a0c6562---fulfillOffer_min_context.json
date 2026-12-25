@@ -1,0 +1,64 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "fulfillOffer",
+  "source_code": "function fulfillOffer(uint256 _tokenId, uint128 _minOfferPrice) external whenNotFrozen {\n        Offer storage offer = tokenIdToOffer[_tokenId];\n        uint256 expiresAt = offer.expiresAt;\n        require(_offerExists(expiresAt), \"offer to fulfill must exist\");\n        require(_isOfferActive(expiresAt), \"offer to fulfill must not be expired\");\n        address owner = nonFungibleContract.ownerOf(_tokenId);\n        require(msg.sender == cooAddress || msg.sender == owner, \"only COO or the owner can fulfill order\");\n        uint256 total = uint256(offer.total);\n        uint256 offerPrice = _computeOfferPrice(total, offer.offerCut);\n        require(offerPrice >= _minOfferPrice, \"cannot fulfill offer – offer price too low\");\n        address bidder = offer.bidder;\n        delete tokenIdToOffer[_tokenId];\n        nonFungibleContract.transferFrom(owner, bidder, _tokenId);\n        uint256 cfoEarnings = total - offerPrice;\n        totalCFOEarnings += cfoEarnings;\n        _tryPushFunds(_tokenId, owner, offerPrice);\n        emit OfferFulfilled(\n            _tokenId,\n            bidder,\n            owner,\n            offerPrice,\n            cfoEarnings\n        );\n    }",
+  "min_context": {
+    "state_variables": [
+      "ERC721 public nonFungibleContract;",
+      "mapping (uint256 => Offer) public tokenIdToOffer;",
+      "uint256 public offerCut;",
+      "address public cooAddress;",
+      "uint256 public totalCFOEarnings;",
+      "uint256 public totalLostAndFoundBalance;",
+      "bool public frozen = false;"
+    ],
+    "structs": [
+      "struct Offer {\n        // Time when offer expires\n        uint64 expiresAt;\n        // Bidder The creator of the offer\n        address bidder;\n        // Offer cut in basis points, which ranges from 0-10000.\n        // It's the cut that CFO takes when the offer is successfully accepted by the owner.\n        // This is stored in the offer struct so that it won't be changed if COO updates\n        // the `offerCut` for new offers.\n        uint16 offerCut;\n        // Total value (in wei) a bidder sent in msg.value to create the offer\n        uint128 total;\n        // Fee (in wei) that CFO takes when the offer is expired or overbid.\n        // This is stored in the offer struct so that it won't be changed if COO updates\n        // the `unsuccessfulFee` for new offers.\n        uint128 unsuccessfulFee;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier whenNotFrozen() {\n        require(!frozen, \"contract needs to not be frozen\");\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_offerExists",
+        "code": "function _offerExists(uint256 _expiresAt) internal pure returns (bool) {\n        return _expiresAt > 0;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_isOfferActive",
+        "code": "function _isOfferActive(uint256 _expiresAt) internal view returns (bool) {\n        return now < _expiresAt;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_computeOfferPrice",
+        "code": "function _computeOfferPrice(uint256 _total, uint256 _offerCut) internal pure returns (uint256) {\n        return _total * 1e4 / (1e4 + _offerCut);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_tryPushFunds",
+        "code": "function _tryPushFunds(uint256 _tokenId, address _to, uint256 _amount) internal {\n        // Sending the amount of eth in wei, and handling the failure.\n        // The gas spent transferring funds has a set upper limit\n        bool success = _to.send(_amount);\n        if (!success) {\n            // If failed sending to the `_to` address, then keep the amount under the LostAndFound account by\n            // accumulating totalLostAndFoundBalance.\n            totalLostAndFoundBalance = totalLostAndFoundBalance + _amount;\n\n            // Emitting the event lost amount.\n            emit PushFundsFailed(_tokenId, _to, _amount);\n        }\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=fulfillOffer; operation=减法; code=`uint256 cfoEarnings = total - offerPrice;`; reason=来自报价存储数据的 total 与内部价格计算结果 offerPrice 进行未经显式保护的减法，结果用于费用金额",
+        "scope=fulfillOffer; operation=复合加法赋值; code=`totalCFOEarnings += cfoEarnings;`; reason=费用金额 cfoEarnings 被未经显式保护地累加写入关键累计收益状态 totalCFOEarnings"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

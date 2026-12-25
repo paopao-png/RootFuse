@@ -1,0 +1,30 @@
+{
+  "solc_version": "0.4.6",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "is_creator",
+  "source_code": "function is_creator(address creator_address) public constant returns(bool) {\n        return tablets[creator_address].length > 0;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => tablet_struct[]) public tablets;"
+    ],
+    "structs": [
+      "struct tablet_struct {\n        bytes32 tablet_name;\n        address tablet_address;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "create_tablet",
+        "code": "function create_tablet(bytes32 new_tablet_name) public payable returns (address) {\n        if (!is_creator(msg.sender)) {creators.push(msg.sender);}\n        address new_tablet_address = new tablet(new_tablet_name, msg.sender);\n        tablets[msg.sender].push(tablet_struct(new_tablet_name, new_tablet_address));\n        return new_tablet_address;\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

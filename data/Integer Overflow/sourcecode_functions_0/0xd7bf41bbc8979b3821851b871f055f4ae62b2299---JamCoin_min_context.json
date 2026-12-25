@@ -1,0 +1,25 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "JamCoin",
+  "source_code": "function JamCoin() {\n        balanceOf[msg.sender] = 10000;\n        name = \"Jam Coin\";\n        symbol = \"5ea56e7bfd92b168fc18e421da0088bf\";\n        decimals = 2;\n    }",
+  "min_context": {
+    "state_variables": [
+      "string public name;",
+      "string public symbol;",
+      "uint8 public decimals;",
+      "mapping (address => uint256) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,34 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "startDistribution",
+  "source_code": "function startDistribution() external returns (uint256) {\n        openingTime = block.timestamp;\n        closingTime = openingTime + duration;\n        return closingTime;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public openingTime;",
+      "uint256 public closingTime;",
+      "uint256 public duration;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=startDistribution; operation=加法及关键状态写入; code=`closingTime = openingTime + duration;`; reason=区块时间戳赋给的状态变量 openingTime 与可变状态 duration 参与未受保护的加法，结果写入关键时间状态 closingTime，并作为返回金额类型的返回值返回；编译版本 ^0.4.24 不提供 Solidity 0.8+ 默认算术检查。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

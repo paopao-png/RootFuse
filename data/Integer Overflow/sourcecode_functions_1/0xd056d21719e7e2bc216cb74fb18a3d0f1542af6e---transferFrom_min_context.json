@@ -1,0 +1,49 @@
+{
+  "solc_version": "^0.4.19",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transferFrom",
+  "source_code": "function transferFrom(\n    address _from,\n    address _to,\n    uint256 _amount\n) public returns (bool success) {\n    if (balances[_from] >= _amount\n        && allowed[_from][msg.sender] >= _amount\n        && _amount > 0\n        && balances[_to] + _amount > balances[_to]) {\n        balances[_from] -= _amount;\n        allowed[_from][msg.sender] -= _amount;\n        balances[_to] += _amount;\n        Transfer(_from, _to, _amount);\n        return true;\n    } else {\n        return false;\n    }\n}",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) balances;",
+      "mapping(address => mapping (address => uint256)) allowed;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "overflowable_boundary_check",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=边界条件中的未保护加法; code=`balances[_to] + _amount > balances[_to]`; reason=原始加法直接出现在if比较条件中，_amount为函数参数且加法结果可能在Solidity 0.4环境中回绕后参与条件判断。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=减法前范围检查; code=`balances[_from] >= _amount`; reason=该检查在扣减前约束同一余额和同一_amount，保证被减数不小于减数。",
+        "scope=transferFrom; operation=受保护减法; code=`balances[_from] -= _amount;`; reason=此前同一if条件已验证balances[_from] >= _amount，且两者之间没有改变相关操作数或外部调用。",
+        "scope=transferFrom; operation=减法前范围检查; code=`allowed[_from][msg.sender] >= _amount`; reason=该检查在扣减前约束同一授权额度和同一_amount，保证被减数不小于减数。",
+        "scope=transferFrom; operation=受保护减法; code=`allowed[_from][msg.sender] -= _amount;`; reason=此前同一if条件已验证allowed[_from][msg.sender] >= _amount，且两者之间没有改变相关操作数或外部调用。",
+        "scope=transferFrom; operation=加法前范围检查; code=`balances[_to] + _amount > balances[_to]`; reason=结合同一条件中的_amount > 0，该条件仅在加法未回绕时成立，从而约束后续对同一余额和金额的加法。",
+        "scope=transferFrom; operation=受保护加法; code=`balances[_to] += _amount;`; reason=此前if条件在_amount大于零时验证加法结果大于原余额，且执行前没有改变相关操作数或外部调用。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

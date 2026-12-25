@@ -1,0 +1,45 @@
+{
+  "solc_version": "^0.4.8",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "insertInPlace",
+  "source_code": "function insertInPlace(uint8[] storage self, uint8 n) {\n\t\tuint8 insertingIndex = 0;\n\t\twhile (self.length > 0 && insertingIndex < self.length && self[insertingIndex] < n) {\n\t\t\tinsertingIndex += 1;\n\t\t}\n\t\tself.length += 1;\n\t\tfor (uint8 i = uint8(self.length) - 1; i > insertingIndex; i--) {\n\t\t\tself[i] = self[i - 1];\n\t\t}\n\t\tself[insertingIndex] = n;\n\t}",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=insertInPlace; operation=+=; code=`self.length += 1;`; reason=可增长的存储数组长度参与未受保护的加法并被写回数组长度这一关键存储状态，编译版本未保证 Solidity 0.8+ 默认检查。",
+        "scope=insertInPlace; operation=窄化转换和减法; code=`for (uint8 i = uint8(self.length) - 1; i > insertingIndex; i--) {`; reason=可增长的 self.length 被窄化为 uint8 后参与减法，截断或回绕后的索引值用于后续数组存储写入，且编译版本未保证 Solidity 0.8+ 默认检查。",
+        "scope=insertInPlace; operation=数组存储写入; code=`self[i] = self[i - 1];`; reason=前述由窄化转换及减法得到的索引参与数组元素的存储写入，构成关键状态写入去向。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=insertInPlace; operation=前置范围检查; code=`for (uint8 i = uint8(self.length) - 1; i > insertingIndex; i--) {`; reason=循环条件要求 i 大于 insertingIndex，而 insertingIndex 为无符号整数，因此每次执行循环体及迭代减量时均可推出 i 大于 0。",
+        "scope=insertInPlace; operation=减法; code=`self[i] = self[i - 1];`; reason=该数组索引减法执行前受循环条件 i > insertingIndex 约束，且 insertingIndex 不会为负，因此可证明 i - 1 不会下溢。",
+        "scope=insertInPlace; operation=自减; code=`for (uint8 i = uint8(self.length) - 1; i > insertingIndex; i--) {`; reason=迭代器自减执行前由同一循环条件保证 i 大于 0，相关操作数在循环体中未被改变，因此该次 i-- 不会下溢。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,26 @@
+{
+  "solc_version": "^0.4.15",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "register",
+  "source_code": "function register(bytes32 _name, address _mappedAddress) public {\n        NameRecord newRecord;\n        newRecord.name = _name;\n        newRecord.mappedAddress = _mappedAddress;\n        resolve[_name] = _mappedAddress;\n        registeredNameRecord[msg.sender] = newRecord;\n        require(unlocked);\n    }",
+  "min_context": {
+    "state_variables": [
+      "bool public unlocked = false;",
+      "mapping(address => NameRecord) public registeredNameRecord;",
+      "mapping(bytes32 => address) public resolve;"
+    ],
+    "structs": [
+      "struct NameRecord { // map hashes to addresses\n        bytes32 name;\n        address mappedAddress;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

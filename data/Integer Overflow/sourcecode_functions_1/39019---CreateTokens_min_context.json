@@ -1,0 +1,38 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "CreateTokens",
+  "source_code": "function CreateTokens() {\n        uint amount = amountRaised * rewardPercentage;\n        if (!tokenCreateContract.call.value(amount)(tokenCreateFunctionHash)) throw;\n        balances[tokenCreateContract] -= amount;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public rewardPercentage = 30;",
+      "uint public amountRaised = 100;",
+      "address public tokenCreateContract;",
+      "bytes4 tokenCreateFunctionHash;",
+      "mapping (address => uint) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=CreateTokens; operation=乘法; code=`uint amount = amountRaised * rewardPercentage;`; reason=可增长状态变量参与未受保护的乘法，结果赋给金额变量 amount",
+        "scope=CreateTokens; operation=转账金额; code=`if (!tokenCreateContract.call.value(amount)(tokenCreateFunctionHash)) throw;`; reason=由未受保护乘法得到的 amount 被用作调用附带的转账金额",
+        "scope=CreateTokens; operation=减法复合赋值; code=`balances[tokenCreateContract] -= amount;`; reason=amount 被用于余额状态写入的未受保护减法，且源码中没有对该余额与 amount 的运算前范围检查"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

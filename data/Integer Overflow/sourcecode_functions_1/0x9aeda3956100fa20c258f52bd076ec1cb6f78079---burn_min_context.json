@@ -1,0 +1,45 @@
+{
+  "solc_version": "^0.4.14",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "burn",
+  "source_code": "function burn(uint256 _value) returns (bool success) {\n        require (balanceOf[msg.sender] >= _value);\n        balanceOf[msg.sender] -= _value;\n        totalSupply -= _value;\n        Burn(msg.sender, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public totalSupply;",
+      "mapping (address => uint256) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=下溢风险的供应量复合减法; code=`totalSupply -= _value;`; reason=函数参数_value直接参与原始减法并写入关键供应量状态totalSupply，源码中不存在约束_value不超过totalSupply的运算前检查，且该版本约束不保证编译器默认检查。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=减法前范围检查; code=`require (balanceOf[msg.sender] >= _value);`; reason=该检查在目标减法之前约束同一余额被减数balanceOf[msg.sender]与减数_value，能够保证该余额减法不下溢。",
+        "scope=burn; operation=受保护的余额复合减法; code=`balanceOf[msg.sender] -= _value;`; reason=该减法使用的操作数未在前置检查后改变，受到前述范围检查完整保护。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

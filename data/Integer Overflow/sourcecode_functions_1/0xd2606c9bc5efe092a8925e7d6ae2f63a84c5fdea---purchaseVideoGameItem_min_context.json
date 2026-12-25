@@ -1,0 +1,58 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "purchaseVideoGameItem",
+  "source_code": "function purchaseVideoGameItem(uint _videoGameItemId) public payable {\n        require(msg.value >= videoGameItems[_videoGameItemId].currentPrice);\n        require(isPaused == false);\n        CryptoVideoGames parentContract = CryptoVideoGames(cryptoVideoGames);\n        uint256 currentPrice = videoGameItems[_videoGameItemId].currentPrice;\n        uint256 excess = msg.value - currentPrice;\n        uint256 devFee = (currentPrice / 10);\n        uint256 parentOwnerFee = (currentPrice / 10);\n        address parentOwner = parentContract.getVideoGameOwner(videoGameItems[_videoGameItemId].parentVideoGame);\n        address newOwner = msg.sender;\n        uint256 commissionOwner = currentPrice - devFee - parentOwnerFee;\n        videoGameItems[_videoGameItemId].ownerAddress.transfer(commissionOwner);\n        devFeeAddress.transfer(devFee);\n        parentOwner.transfer(parentOwnerFee);\n        newOwner.transfer(excess);\n        videoGameItems[_videoGameItemId].ownerAddress = newOwner;\n        videoGameItems[_videoGameItemId].currentPrice = mul(videoGameItems[_videoGameItemId].currentPrice, 2);\n    }",
+  "min_context": {
+    "state_variables": [
+      "address devFeeAddress = 0xC15d9f97aC926a6A29A681f5c19e2b56fd208f00;",
+      "address cryptoVideoGames = 0xdEc14D8f4DA25108Fd0d32Bf2DeCD9538564D069;",
+      "VideoGameItem[] videoGameItems;",
+      "bool isPaused;"
+    ],
+    "structs": [
+      "struct VideoGameItem {\n        string videoGameItemName;\n        address ownerAddress;\n        uint256 currentPrice;\n        uint parentVideoGame;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n          return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=purchaseVideoGameItem; operation=减法; code=`uint256 commissionOwner = currentPrice - devFee - parentOwnerFee;`; reason=可增长的商品价格参与未经完整显式保护的原始减法，结果形成佣金金额",
+        "scope=purchaseVideoGameItem; operation=转账金额; code=`videoGameItems[_videoGameItemId].ownerAddress.transfer(commissionOwner);`; reason=上述原始减法结果被用作转账金额这一关键资金去向"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=purchaseVideoGameItem; operation=运算前范围检查; code=`require(msg.value >= videoGameItems[_videoGameItemId].currentPrice);`; reason=该检查在退款减法前约束msg.value不小于同一商品价格",
+        "scope=purchaseVideoGameItem; operation=受保护减法; code=`uint256 excess = msg.value - currentPrice;`; reason=此前范围检查约束了同一付款金额与价格，且两者在减法前未被改变，因此可防止该次减法下溢",
+        "scope=purchaseVideoGameItem; operation=SafeMath风格乘法; code=`videoGameItems[_videoGameItemId].currentPrice = mul(videoGameItems[_videoGameItemId].currentPrice, 2);`; reason=该乘法调用的内部mul实现对乘法结果执行反向除法断言校验，完整保护该乘法并将结果写入关键价格状态"
+      ],
+      "subtypes": [
+        "complete_safemath",
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

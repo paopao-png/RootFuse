@@ -1,0 +1,65 @@
+{
+  "solc_version": "^0.4.6",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "fallback",
+  "source_code": "function() payable {\n    if (!has_token_sale_started()) throw;\n    if (has_token_sale_time_ended()) throw;\n    if (msg.value == 0) throw;\n    if (is_max_goal_reached()) throw;\n    if (transferred_total + msg.value > max_goal_amount) {\n      var change_to_return = transferred_total + msg.value - max_goal_amount;\n      if (!msg.sender.send(change_to_return)) throw;\n      var to_add = max_goal_amount - transferred_total;\n      balances[msg.sender] += to_add;\n      transferred_total += to_add;\n    } else {\n      balances[msg.sender] += msg.value;\n      transferred_total += msg.value;\n    }\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) public balances;",
+      "uint public transferred_total = 0;",
+      "uint public constant max_goal_amount = 9000 ether;",
+      "uint public token_sale_start_block;",
+      "uint public token_sale_end_block;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "has_token_sale_started",
+        "code": "function has_token_sale_started() private constant returns (bool) {\n    return block.number >= token_sale_start_block;\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "has_token_sale_time_ended",
+        "code": "function has_token_sale_time_ended() private constant returns (bool) {\n    return block.number > token_sale_end_block;\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "is_max_goal_reached",
+        "code": "function is_max_goal_reached() private constant returns (bool) {\n    return transferred_total >= max_goal_amount;\n  }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=加法后计算退款金额并用于转账; code=`var change_to_return = transferred_total + msg.value - max_goal_amount;`; reason=可增长状态 transferred_total 与外部支付输入 msg.value 进行未经保护的加减法，计算结果随后用于退款金额",
+        "scope=fallback; operation=转账金额; code=`if (!msg.sender.send(change_to_return)) throw;`; reason=change_to_return 由未经保护的整数算术得出，并作为向调用者发送的金额",
+        "scope=fallback; operation=余额累加; code=`balances[msg.sender] += to_add;`; reason=to_add 由 max_goal_amount - transferred_total 的原始减法计算得出，并被累加写入调用者余额这一关键状态",
+        "scope=fallback; operation=累计金额累加; code=`transferred_total += to_add;`; reason=to_add 参与未经保护的复合加法并写入可增长的累计金额关键状态",
+        "scope=fallback; operation=余额累加; code=`balances[msg.sender] += msg.value;`; reason=外部支付输入 msg.value 经未经保护的复合加法写入调用者余额这一关键状态",
+        "scope=fallback; operation=累计金额累加; code=`transferred_total += msg.value;`; reason=外部支付输入 msg.value 经未经保护的复合加法写入可增长的累计金额关键状态"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=边界比较中的原始加法; code=`if (transferred_total + msg.value > max_goal_amount) {`; reason=可增长状态 transferred_total 与外部支付输入 msg.value 的原始加法直接位于 if 比较条件中，计算结果可能回绕后影响是否进入封顶退款分支"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

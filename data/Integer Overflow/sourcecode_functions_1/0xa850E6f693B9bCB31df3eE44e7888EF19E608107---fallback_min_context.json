@@ -1,0 +1,39 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "fallback",
+  "source_code": "function() {\n    if (msg.value < VALUE) {\n      throw;\n    }\n    uint entryIndex = payouts.length;\n    payouts.length += 1;\n    payouts[entryIndex].addr = msg.sender;\n    payouts[entryIndex].yield = 10 ether;\n    while (payouts[payoutIndex].yield < this.balance) {\n      payoutTotal += payouts[payoutIndex].yield;\n      payouts[payoutIndex].addr.send(payouts[payoutIndex].yield);\n      payoutIndex += 1;\n    }\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint public constant VALUE = 9 ether;",
+      "Payout[] public payouts;",
+      "uint public payoutIndex = 0;",
+      "uint public payoutTotal = 0;"
+    ],
+    "structs": [
+      "struct Payout {\n    address addr;\n    uint yield;\n  }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=复合加法; code=`payouts.length += 1;`; reason=可增长的数组长度参与未受保护的加法，并写回关键状态数组长度。",
+        "scope=fallback; operation=复合加法; code=`payoutTotal += payouts[payoutIndex].yield;`; reason=可增长状态中的收益值参与未受保护的加法，结果写入累计支付总额这一关键状态。",
+        "scope=fallback; operation=复合加法; code=`payoutIndex += 1;`; reason=可增长的状态索引参与未受保护的加法，并写回控制后续数组访问和循环推进的关键状态。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,64 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "enter",
+  "source_code": "function enter() {\n    if (msg.value > 200 finney) {\n    uint amount=msg.value;\n    Total_Savers=depositors.length+1;\n    depositors.length += 1;\n    depositors[depositors.length-1].etherAddress = msg.sender;\n    depositors[depositors.length-1].amount = amount;\n      \tBalance += amount;\n      \tTotal_Deposited+=amount;\n      \tFees  = Balance * 1 / 100;\n\tBalance-=Fees;\n     if (Fees != 0)\n     {\n\tuint minimal= 1990 finney;\n\tif(Fees<minimal)\n\t{\n      \towner.send(Fees);\n\tTotal_Paid_Out+=Fees;\n\t}\n\telse\n\t{\n\tuint Times= Fees/minimal;\n\tfor(uint i=0; i<Times;i++)\n\tif(Fees>0)\n\t{\n\towner.send(minimal);\n\tTotal_Paid_Out+=Fees;\n\tFees-=minimal;\n\t}\n\t}\n     }\n    uint payout;\n    uint nr=0;\nif(Total_Deposited * 50/100 < Balance )\n{\n    while (Balance > 0  && nr<depositors.length)\n    {\n      payout = Balance / (nr+1);\n      depositors[nr].etherAddress.send(payout);\n      Balance -= Balance /(nr+1);\n      Total_Paid_Out += Balance /(nr+1);\n      nr += 1;\n    }\n\tMessage=\"The Wealth has been paid to Depositors!\";\n}\nelse Message=\"The Balance has to be at least 50% full to be able to pay out!\";\n  }\n}",
+  "min_context": {
+    "state_variables": [
+      "InvestorArray[] public depositors;",
+      "uint public Total_Savers=0;",
+      "uint public Fees=0;",
+      "uint public Balance = 0;",
+      "uint public Total_Deposited=0;",
+      "uint public Total_Paid_Out=0;",
+      "string public Message=\"Welcome to Wealth Share deposit Eth, and generate more with it!\";",
+      "address public owner;"
+    ],
+    "structs": [
+      "struct InvestorArray \n\t{\n      \taddress etherAddress;\n      \tuint amount;\n  \t}"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() {\n    enter();\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=加法状态写入; code=`Total_Savers=depositors.length+1;`; reason=可增长的 depositors.length 参与未保护加法，结果写入全局存款人数状态",
+        "scope=enter; operation=复合加法状态写入; code=`depositors.length += 1;`; reason=可增长的数组长度参与未保护复合加法并直接修改数组长度状态",
+        "scope=enter; operation=复合加法状态写入; code=`Balance += amount;`; reason=amount 在函数中由 msg.value 赋值而来，未保护加法结果写入余额状态",
+        "scope=enter; operation=复合加法状态写入; code=`Total_Deposited+=amount;`; reason=amount 在函数中由 msg.value 赋值而来，未保护加法结果写入累计存款金额状态",
+        "scope=enter; operation=乘法金额计算; code=`Fees  = Balance * 1 / 100;`; reason=可增长的 Balance 参与未保护乘法，结果写入费用金额状态",
+        "scope=enter; operation=复合减法余额写入; code=`Balance-=Fees;`; reason=Fees 用于未保护减法并直接修改余额状态，源码中没有针对该减法操作数的有效运算前范围检查",
+        "scope=enter; operation=复合加法金额状态写入; code=`Total_Paid_Out+=Fees;`; reason=Fees 参与未保护加法，结果写入累计支付金额状态",
+        "scope=enter; operation=加法转账金额计算; code=`payout = Balance / (nr+1);`; reason=可增长的余额与未保护的 nr+1 运算共同计算 payout，随后该变量用于支付金额",
+        "scope=enter; operation=复合减法余额写入; code=`Balance -= Balance /(nr+1);`; reason=未保护的 nr+1 运算参与余额计算，结果用于直接修改 Balance 状态",
+        "scope=enter; operation=复合加法金额状态写入; code=`Total_Paid_Out += Balance /(nr+1);`; reason=未保护的 nr+1 运算参与金额计算，结果写入累计支付金额状态"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=条件中的乘法与除法; code=`if(Total_Deposited * 50/100 < Balance )`; reason=可增长的 Total_Deposited 参与未经保护的原始乘法和除法，计算结果直接用于 if 比较条件，回绕后的结果可能改变分支判断"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

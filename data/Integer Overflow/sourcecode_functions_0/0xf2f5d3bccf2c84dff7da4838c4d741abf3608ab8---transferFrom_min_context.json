@@ -1,0 +1,43 @@
+{
+  "solc_version": ">=0.4.22 <0.6.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transferFrom",
+  "source_code": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        require(_value <= allowance[_from][msg.sender]);\n        allowance[_from][msg.sender] -= _value;\n        _transfer(_from, _to, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public balanceOf;",
+      "mapping (address => mapping (address => uint256)) public allowance;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_transfer",
+        "code": "function _transfer(address _from, address _to, uint _value) internal {\n        // Prevent transfer to 0x0 address. Use burn() instead\n        require(_to != address(0x0));\n        // Check if the sender has enough\n        require(balanceOf[_from] >= _value);\n        // Check for overflows\n        require(balanceOf[_to] + _value >= balanceOf[_to]);\n        // Save this for an assertion in the future\n        uint previousBalances = balanceOf[_from] + balanceOf[_to];\n        // Subtract from the sender\n        balanceOf[_from] -= _value;\n        // Add the same to the recipient\n        balanceOf[_to] += _value;\n        emit Transfer(_from, _to, _value);\n        // Asserts are used to use static analysis to find bugs in your code. They should never fail\n        assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=valid_precondition_range_check; code=`require(_value <= allowance[_from][msg.sender]);`; reason=在对同一 allowance 槽位执行减法前，检查减数 _value 不大于该槽位当前值",
+        "scope=transferFrom; operation=valid_precondition_range_check; code=`allowance[_from][msg.sender] -= _value;`; reason=该减法的被减数与前置检查中的 allowance[_from][msg.sender] 相同，且检查与减法之间相关操作数未被改变"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

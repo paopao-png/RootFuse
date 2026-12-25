@@ -1,0 +1,26 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "registrationVote",
+  "source_code": "function registrationVote(address _registrant, uint _amount) {}",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "register",
+        "code": "function register(address _registrant) payable external {\n        if(msg.sender != registrationContract) throw;\n        deposit[_registrant] = msg.value;\n        governance.registrationVote(_registrant, msg.value);\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

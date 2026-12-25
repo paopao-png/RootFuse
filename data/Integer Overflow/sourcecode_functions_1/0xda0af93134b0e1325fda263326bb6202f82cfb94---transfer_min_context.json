@@ -1,0 +1,47 @@
+{
+  "solc_version": "^0.4.19",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _to, uint256 _value) public returns (bool) {\n        if (_value > 1 && _value >= balanceOf [msg.sender]) {\n            balanceOf [msg.sender] -= _value;\n            _value -= 1;\n            balanceOf [_to] += _value;\n            totalSupply -= 1;\n            Transfer (msg.sender, _to, _value);\n            Transfer (msg.sender, address (0), 1);\n            return true;\n        } else return false;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public totalSupply;",
+      "mapping (address => uint256) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=减法复合赋值; code=`balanceOf [msg.sender] -= _value;`; reason=状态余额与函数参数参与未受有效前置条件保护的减法并写回余额；条件仅要求 _value 大于等于余额，不能保证余额足以减去 _value",
+        "scope=transfer; operation=加法复合赋值; code=`balanceOf [_to] += _value;`; reason=函数参数参与未受保护的加法并写入目标账户余额，可能发生加法回绕",
+        "scope=transfer; operation=减法复合赋值; code=`totalSupply -= 1;`; reason=总供应量状态参与未受保护的减法并写回关键供应量状态，源码中没有 totalSupply 至少为 1 的前置检查"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=前置范围检查; code=`if (_value > 1 && _value >= balanceOf [msg.sender])`; reason=_value 大于 1 的条件在后续减法前约束了同一被减数 _value，足以保证减去 1 不会下溢",
+        "scope=transfer; operation=受保护减法; code=`_value -= 1;`; reason=该减法使用已被前置条件约束的同一操作数 _value，且检查与运算之间未改变该操作数"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

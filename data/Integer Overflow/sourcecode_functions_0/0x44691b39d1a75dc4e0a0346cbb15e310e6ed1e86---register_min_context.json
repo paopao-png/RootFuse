@@ -1,0 +1,37 @@
+{
+  "solc_version": "^0.4.1",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "register",
+  "source_code": "function register(string _method) returns (bool) {\n    return _register(bytes4(sha3(_method)), _method);\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping (bytes4 => string) public entries;",
+      "uint public totalSignatures = 0;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier when_unregistered(bytes4 _signature) {\n    if (bytes(entries[_signature]).length != 0) return;\n    _;\n  }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_register",
+        "code": "function _register(bytes4 _signature, string _method) internal when_unregistered(_signature) returns (bool) {\n    entries[_signature] = _method;\n    totalSignatures = totalSignatures + 1;\n    Registered(msg.sender, _signature, _method);\n    return true;\n  }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "SignatureReg",
+        "code": "function SignatureReg() {\n    register('register(string)');\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,36 @@
+{
+  "solc_version": "^0.4.25",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "do_worship",
+  "source_code": "function do_worship(string _fullname,string _message) public returns (string) {\n\t\tuint id = worships.length++;\n\t\tworship_count = worships.length;\n\t\tworships[id] = Worship({fullname: _fullname, message: _message});\n        return \"Thank you\";\n    }",
+  "min_context": {
+    "state_variables": [
+      "Worship[] public worships;",
+      "uint public worship_count;"
+    ],
+    "structs": [
+      "struct Worship {\n\t\t/* full name of the worship person */\n\t\tstring fullname;\n\t\t/* message to the departed */\n\t\tstring message;\n\t}"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=do_worship; operation=自增; code=`uint id = worships.length++;`; reason=可增长的状态数组长度参与未受保护的自增运算，^0.4.25 不保证默认溢出检查，运算结果作为后续存储数组写入的索引来源",
+        "scope=do_worship; operation=状态写入; code=`worships[id] = Worship({fullname: _fullname, message: _message});`; reason=由前述未受保护自增得到的 id 用于数组存储写入，可能影响关键状态数据的位置"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

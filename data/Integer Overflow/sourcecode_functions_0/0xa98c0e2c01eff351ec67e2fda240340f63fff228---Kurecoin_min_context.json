@@ -1,0 +1,24 @@
+{
+  "solc_version": "^0.4.11",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "Kurecoin",
+  "source_code": "function Kurecoin () {\n        owner = msg.sender;\n        balanceOf[owner] = totalSupply;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public balanceOf;",
+      "uint256 public totalSupply = 100000000 * (10**decimals);",
+      "address owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

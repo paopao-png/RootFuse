@@ -1,0 +1,46 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "startDistribution",
+  "source_code": "function startDistribution() external returns (uint256) {\n        openingTime = block.timestamp;\n        closingTime = openingTime.add(duration);\n        return closingTime;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public openingTime;",
+      "uint256 public closingTime;",
+      "uint256 public duration;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=startDistribution; operation=complete_safemath; code=`closingTime = openingTime.add(duration);`; reason=对 openingTime 与 duration 的加法使用 SafeMath 风格的 add，库实现对加法结果执行溢出断言，完整覆盖该关键状态写入所用的加法"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

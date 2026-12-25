@@ -1,0 +1,66 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "enter",
+  "source_code": "function enter() {\n        if (msg.value < minAmount) {\n            collectedFees += msg.value;\n            return;\n        }\n        uint amount;\n        if (msg.value > maxAmount) {\n            uint amountToRefund =  msg.value - maxAmount;\n            if (amountToRefund >= minAmount) {\n            \tif (!msg.sender.send(amountToRefund)) {\n            \t    throw;\n            \t}\n        \t}\n            amount = maxAmount;\n        }\n        else {\n        \tamount = msg.value;\n        }\n        participants.push(Participant(\n            msg.sender,\n            amount * pyramidMultiplier / 100\n        ));\n        balance += (amount * (100 - fee)) / 100;\n        collectedFees += (amount * fee) / 100;\n        while (balance > participants[payoutOrder].payout) {\n            uint payoutToSend = participants[payoutOrder].payout;\n            participants[payoutOrder].etherAddress.send(payoutToSend);\n            balance -= payoutToSend;\n            payoutOrder += 1;\n        }\n        if (collectedFees >= minFeePayout) {\n            if (!owner.send(collectedFees)) {\n                if (owner.call.gas(msg.gas).value(collectedFees)()) {\n                    collectedFees = 0;\n                }\n            } else {\n                collectedFees = 0;\n            }\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint private pyramidMultiplier = 140;",
+      "uint private minAmount = 1 finney;",
+      "uint private maxAmount = 1 ether;",
+      "uint private fee = 2;",
+      "uint private collectedFees = 0;",
+      "uint private minFeePayout = 100 finney;",
+      "address private owner;",
+      "Participant[] public participants;",
+      "uint public payoutOrder = 0;",
+      "uint public balance = 0;"
+    ],
+    "structs": [
+      "struct Participant {\n        address etherAddress;\n        uint payout;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() {\n        enter();\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=复合加法; code=`collectedFees += msg.value;`; reason=msg.value 是外部输入，未经显式算术保护即累加写入费用状态。",
+        "scope=enter; operation=乘法与除法; code=`amount * pyramidMultiplier / 100`; reason=amount 源自 msg.value，原始乘法结果被写入 Participant 的 payout 金额字段。",
+        "scope=enter; operation=复合加法及嵌套算术; code=`balance += (amount * (100 - fee)) / 100;`; reason=amount 源自 msg.value，未受完整 SafeMath、有效运算前范围检查或确定的编译器默认检查保护的算术结果写入余额状态。",
+        "scope=enter; operation=复合加法及乘法; code=`collectedFees += (amount * fee) / 100;`; reason=amount 源自 msg.value，原始乘法结果用于更新费用金额状态。",
+        "scope=enter; operation=复合减法; code=`balance -= payoutToSend;`; reason=balance 与 payoutToSend 均为可变状态相关金额，减法结果写入余额状态；此前的循环条件与该减法之间存在 send 调用，不能将其作为有效的运算前保护。",
+        "scope=enter; operation=自增; code=`payoutOrder += 1;`; reason=payoutOrder 是持续增长的状态计数器，未经显式保护的自增结果写回关键的支付顺序状态。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=valid_precondition_range_check 前置检查; code=`if (msg.value > maxAmount) {`; reason=严格大于比较确保执行后续减法时 msg.value 大于 maxAmount，从而不会发生下溢。",
+        "scope=enter; operation=valid_precondition_range_check 被保护减法; code=`uint amountToRefund =  msg.value - maxAmount;`; reason=该减法的同一操作数受此前分支条件约束，且检查与减法之间未改变 msg.value 或 maxAmount。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,34 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "release",
+  "source_code": "function release() public returns (uint256){\n    require(block.timestamp >= releaseTime);\n    uint256 amount = token * 2000000;\n    return amount;\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public token;",
+      "uint256 public releaseTime;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "medium",
+      "evidence": [
+        "scope=release; operation=乘法; code=`uint256 amount = token * 2000000;`; reason=可增长的状态变量 token 参与未受 SafeMath、有效运算前范围检查或编译器默认检查保护的整数乘法，结果随后作为返回金额返回。",
+        "scope=release; operation=返回金额; code=`return amount;`; reason=乘法计算结果 amount 被直接作为函数返回值，属于关键金额去向。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

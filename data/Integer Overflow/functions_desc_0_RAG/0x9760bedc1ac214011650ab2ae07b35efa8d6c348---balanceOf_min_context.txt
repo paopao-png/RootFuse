@@ -1,0 +1,1 @@
+The balanceOf function is a public constant read-only accessor that returns the uint256 value stored in the balances mapping for the supplied _owner address. It performs no arithmetic, external calls, authorization checks, or state updates, so the returned balance depends solely on existing contract storage and the function execution does not modify balances or other assets.

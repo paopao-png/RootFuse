@@ -1,0 +1,30 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "startPoll",
+  "source_code": "function startPoll(uint _commitDuration, uint _revealDuration) public returns (uint) {\n        uint commitEndDate = block.timestamp + _commitDuration;\n        uint revealEndDate = commitEndDate + _revealDuration;\n        return revealEndDate;\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "low",
+      "evidence": [
+        "scope=startPoll; operation=加法; code=`uint commitEndDate = block.timestamp + _commitDuration;`; reason=区块时间戳与函数参数参与未经保护的整数加法",
+        "scope=startPoll; operation=加法; code=`uint revealEndDate = commitEndDate + _revealDuration;`; reason=由前一加法结果与函数参数参与未经保护的整数加法并形成返回值"
+      ],
+      "reason": "源码可观察到未经保护的时间计算，但未见该返回的时间戳被用作金额、余额、关键状态写入或关键条件，无法仅凭函数名或推测确认其到达定义中的关键汇点。"
+    }
+  ]
+}

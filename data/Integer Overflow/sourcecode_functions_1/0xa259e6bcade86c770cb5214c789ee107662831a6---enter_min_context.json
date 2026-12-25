@@ -1,0 +1,72 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "enter",
+  "source_code": "function enter(){\nif(msg.value<400 finney){\nreturn;\n}\nuint amount=msg.value;uint tot_pl=crazyearners.length;totalearners=tot_pl+1;\ndeposits_until_jackpot=20-(totalearners%20);\ncrazyearners.length+=1;crazyearners[tot_pl].etherAddress=msg.sender;\ncrazyearners[tot_pl].amount=amount;\nfeeamount=amount*alpha/100;balance+=amount;totaldeposited+=amount;\nif(feeamount!=0){if(balance>feeamount){owner.send(feeamount);balance-=feeamount;\ntotalmoneyearned+=feeamount;if(alpha<100)alpha+=30;\nelse alpha=100;}} uint payout;uint nr=0;\nwhile(balance>crazyearners[nr].amount*200/100 && nr<tot_pl)\n{\nif(nr%10==0&&balance>crazyearners[nr].amount*700/100)\n{\npayout=crazyearners[nr].amount*700/100;\ncrazyearners[nr].etherAddress.send(payout);\nbalance-=crazyearners[nr].amount*700/100;\ntotalmoneyearned+=crazyearners[nr].amount*700/100;\n}\nelse\n{\npayout=crazyearners[nr].amount*200/100;\ncrazyearners[nr].etherAddress.send(payout);\nbalance-=crazyearners[nr].amount*200/100;\ntotalmoneyearned+=crazyearners[nr].amount*200/100;\n}\nnr+=1;\n}}",
+  "min_context": {
+    "state_variables": [
+      "earnerarray[] public crazyearners;",
+      "uint public deposits_until_jackpot=0;",
+      "uint public totalearners=0;",
+      "uint alpha=1;",
+      "uint feeamount=0;",
+      "uint public balance=0;",
+      "uint public totaldeposited=0;",
+      "uint public totalmoneyearned=0;",
+      "address public owner;"
+    ],
+    "structs": [
+      "struct earnerarray{\naddress etherAddress;\nuint amount;\n}"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function(){\nenter();\n}"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=加法与关键状态写入; code=`uint amount=msg.value;uint tot_pl=crazyearners.length;totalearners=tot_pl+1;`; reason=可增长的数组长度参与未保护加法，结果写入全局计数状态 totalearners",
+        "scope=enter; operation=乘法及加法与金额/余额状态写入; code=`feeamount=amount*alpha/100;balance+=amount;totaldeposited+=amount;`; reason=msg.value 派生的 amount 参与未保护乘法并写入费用金额，且随后未经保护地累加至余额和累计存款状态",
+        "scope=enter; operation=乘法到转账金额与余额状态扣减; code=`payout=crazyearners[nr].amount*700/100;`; reason=来自可增长存款数组的 amount 参与未保护乘法，计算结果随后用于 payout 转账金额",
+        "scope=enter; operation=复合减法中的乘法与关键状态写入; code=`balance-=crazyearners[nr].amount*200/100;`; reason=可增长存款记录的 amount 参与未保护乘法，结果直接参与余额状态扣减"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=while比较条件中的乘法; code=`while(balance>crazyearners[nr].amount*200/100 && nr<tot_pl)`; reason=未保护乘法直接出现在 while 的比较条件中，乘法结果可能回绕后影响循环边界判断",
+        "scope=enter; operation=if比较条件中的乘法; code=`if(nr%10==0&&balance>crazyearners[nr].amount*700/100)`; reason=未保护乘法直接出现在 if 的比较条件中，乘法结果可能回绕后影响支付分支判断"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=运算前范围检查; code=`if(alpha<100)`; reason=该检查将 alpha 限制为小于 100，为后续加 30 提供足以避免 uint 溢出的上界",
+        "scope=enter; operation=受保护加法; code=`alpha+=30;`; reason=同一 alpha 在前置检查后未被改变，alpha 小于 100 时加 30 不会溢出"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

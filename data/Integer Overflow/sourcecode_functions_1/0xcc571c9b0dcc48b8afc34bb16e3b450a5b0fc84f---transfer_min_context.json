@@ -1,0 +1,44 @@
+{
+  "solc_version": "^0.4.17",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transfer",
+  "source_code": "function transfer(address to, uint256 amount) public returns (bool success) {\n        if (_balances[msg.sender] < amount) { return false; }\n        _balances[msg.sender] -= amount;\n        _balances[to] += amount;\n        Transfer(msg.sender, to, amount);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) _balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=加法复合赋值; code=`_balances[to] += amount;`; reason=外部调用者提供的amount与可增长的余额状态参与未受保护的加法，结果写入关键余额状态"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=范围前置检查; code=`if (_balances[msg.sender] < amount) { return false; }`; reason=仅当发送方余额不小于amount时才会继续执行后续减法",
+        "scope=transfer; operation=减法复合赋值; code=`_balances[msg.sender] -= amount;`; reason=该减法使用与前置检查相同的余额和amount操作数，且检查后至减法前相关操作数未改变"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

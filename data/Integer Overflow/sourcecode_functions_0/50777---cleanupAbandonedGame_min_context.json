@@ -1,0 +1,42 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "cleanupAbandonedGame",
+  "source_code": "function cleanupAbandonedGame() public {\n        uint elapsed = block.timestamp.sub(202110);\n        require(elapsed >= 86400);\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=cleanupAbandonedGame; operation=SafeMath减法保护; code=`uint elapsed = block.timestamp.sub(202110);`; reason=时间戳与常量的减法通过SafeMath的sub执行，库实现会在减法前断言减数不大于被减数，覆盖该表达式的下溢风险"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

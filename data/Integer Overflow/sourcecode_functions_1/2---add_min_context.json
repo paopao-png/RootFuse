@@ -1,0 +1,32 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "add",
+  "source_code": "function add(uint8 value) returns (uint){\n        sellerBalance += value;\n        return sellerBalance;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint8 sellerBalance = 0;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=add; operation=加法复合赋值; code=`sellerBalance += value;`; reason=函数参数 value 与可增长的 uint8 状态变量 sellerBalance 进行未受保护的加法，结果写回余额状态并随后作为返回金额返回，编译版本约束未保证 Solidity 0.8+ 默认检查。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

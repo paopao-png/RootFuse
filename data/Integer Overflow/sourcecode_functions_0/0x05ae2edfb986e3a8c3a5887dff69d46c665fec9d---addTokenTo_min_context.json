@@ -1,0 +1,61 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "addTokenTo",
+  "source_code": "function addTokenTo(address _to, uint256 _tokenId) internal {\n    require(tokenOwner[_tokenId] == address(0));\n    tokenOwner[_tokenId] = _to;\n    ownedTokensCount[_to] = ownedTokensCount[_to].add(1);\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping (uint256 => address) internal tokenOwner;",
+      "mapping (address => uint256) internal ownedTokensCount;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(\n    address _from,\n    address _to,\n    uint256 _tokenId\n  )\n    public\n    canTransfer(_tokenId)\n  {\n    require(_from != address(0));\n    require(_to != address(0));\n\n    clearApproval(_from, _tokenId);\n    removeTokenFrom(_from, _tokenId);\n    addTokenTo(_to, _tokenId);\n    \n    cryptodiamondwatch cryptowatch = cryptodiamondwatch(cryptodiamondID[_tokenId]);\n    cryptowatch.transferOwnershipTo(_to,\"Trasferimento proprietà dal token\");\n    \n    emit Transfer(_from, _to, _tokenId);\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_mint",
+        "code": "function _mint(address _to, uint256 _tokenId, address _cryptodiamondWatchAddress) public onlyCryptodiamond{\n    require(_to != address(0));\n    addTokenTo(_to, _tokenId);\n    cryptodiamondID[_tokenId]=_cryptodiamondWatchAddress;\n    emit Transfer(address(0), _to, _tokenId);\n  }"
+      },
+      {
+        "depth": 2,
+        "function_name": "safeTransferFrom",
+        "code": "function safeTransferFrom(\n    address _from,\n    address _to,\n    uint256 _tokenId,\n    bytes _data\n  )\n    public\n    canTransfer(_tokenId)\n  {\n    transferFrom(_from, _to, _tokenId);\n    // solium-disable-next-line arg-overflow\n    require(checkAndCallSafeTransfer(_from, _to, _tokenId, _data));\n  }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=addTokenTo; operation=SafeMath加法保护; code=`ownedTokensCount[_to] = ownedTokensCount[_to].add(1);`; reason=可增长的地址持有代币计数通过SafeMath风格的add执行加法，关键加法节点受到完整显式保护"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,73 @@
+{
+  "solc_version": "^0.4.19",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "enableTokenWithdrawals",
+  "source_code": "function enableTokenWithdrawals (address tokenAddr, bool notDefault) public onlyOwner noReentrancy {\n    require (contractStage == 3);\n    if (notDefault) {\n      require (activeToken != 0x00);\n    } else {\n      activeToken = tokenAddr;\n    }\n    var d = distributionMap[tokenAddr];\n    if (d.pct.length==0) d.token = ERC20(tokenAddr);\n    uint amount = d.token.balanceOf(this).sub(d.balanceRemaining);\n    require (amount > 0);\n    if (feePct > 0) {\n      require (d.token.transfer(owner,_applyPct(amount,feePct)));\n    }\n    amount = d.token.balanceOf(this).sub(d.balanceRemaining);\n    d.balanceRemaining = d.token.balanceOf(this);\n    d.pct.push(_toPct(amount,finalBalance));\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint8 public contractStage = 1;",
+      "address public owner;",
+      "uint public feePct;",
+      "uint public finalBalance;",
+      "address public activeToken;",
+      "mapping (address => TokenAllocation) distributionMap;",
+      "bool locked;"
+    ],
+    "structs": [
+      "struct TokenAllocation {\n    ERC20 token;\n    uint[] pct;\n    uint balanceRemaining;\n  }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner () {\n    require (msg.sender == owner);\n    _;\n  }",
+      "modifier noReentrancy() {\n    require(!locked);\n    locked = true;\n    _;\n    locked = false;\n  }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_applyPct",
+        "code": "function _applyPct (uint numerator, uint pct) internal pure returns (uint) {\n    return numerator.mul(pct) / (10 ** 20);\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_toPct",
+        "code": "function _toPct (uint numerator, uint denominator ) internal pure returns (uint) {\n    return numerator.mul(10 ** 20) / denominator;\n  }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=enableTokenWithdrawals; operation=complete_safemath; code=`uint amount = d.token.balanceOf(this).sub(d.balanceRemaining);`; reason=余额查询结果与balanceRemaining的减法使用SafeMath风格的sub完整保护，结果赋给amount并随后用于代币转账金额计算",
+        "scope=enableTokenWithdrawals; operation=complete_safemath; code=`amount = d.token.balanceOf(this).sub(d.balanceRemaining);`; reason=余额查询结果与balanceRemaining的减法使用SafeMath风格的sub完整保护，结果用于后续百分比记录"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

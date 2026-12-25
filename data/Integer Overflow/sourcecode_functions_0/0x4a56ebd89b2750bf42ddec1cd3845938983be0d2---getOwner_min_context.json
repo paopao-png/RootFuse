@@ -1,0 +1,28 @@
+{
+  "solc_version": "^0.4.2",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "getOwner",
+  "source_code": "function getOwner()\n        constant\n        returns (address) {\n        return owner;\n    }",
+  "min_context": {
+    "state_variables": [
+      "address private owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "setCompleted",
+        "code": "function setCompleted(uint completed) {\n        if (msg.sender != getOwner()\n            && msg.sender != allowedAccount) {\n            throw;\n        }\n        last_completed_migration = completed;\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

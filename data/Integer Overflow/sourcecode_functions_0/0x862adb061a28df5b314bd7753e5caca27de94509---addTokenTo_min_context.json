@@ -1,0 +1,61 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "addTokenTo",
+  "source_code": "function addTokenTo(address _to, uint256 _tokenId) internal {\n\t\trequire(tokenOwner[_tokenId] == address(0));\n\t\ttokenOwner[_tokenId] = _to;\n\t\townedTokensCount[_to] = ownedTokensCount[_to].add(1);\n\t  }",
+  "min_context": {
+    "state_variables": [
+      "mapping (uint256 => address) internal tokenOwner;",
+      "mapping (address => uint256) internal ownedTokensCount;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(\n\t\taddress _from,\n\t\taddress _to,\n\t\tuint256 _tokenId\n\t  )\n\t\tpublic\n\t\tcanTransfer(_tokenId)\n\t  {\n\t\trequire(_from != address(0));\n\t\trequire(_to != address(0));\n\n\t\tclearApproval(_from, _tokenId);\n\t\tremoveTokenFrom(_from, _tokenId);\n\t\taddTokenTo(_to, _tokenId);\n\n\t\temit Transfer(_from, _to, _tokenId);\n\t  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_mint",
+        "code": "function _mint(address _to, uint256 _tokenId) internal {\n\t\trequire(_to != address(0));\n\t\taddTokenTo(_to, _tokenId);\n\t\temit Transfer(address(0), _to, _tokenId);\n\t  }"
+      },
+      {
+        "depth": 2,
+        "function_name": "safeTransferFrom",
+        "code": "function safeTransferFrom(\n\t\taddress _from,\n\t\taddress _to,\n\t\tuint256 _tokenId,\n\t\tbytes _data\n\t  )\n\t\tpublic\n\t\tcanTransfer(_tokenId)\n\t  {\n\t\ttransferFrom(_from, _to, _tokenId);\n\t\t// solium-disable-next-line arg-overflow\n\t\trequire(checkAndCallSafeTransfer(_from, _to, _tokenId, _data));\n\t  }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n\t\tc = a + b;\n\t\tassert(c >= a);\n\t\treturn c;\n\t  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=addTokenTo; operation=SafeMath加法保护; code=`ownedTokensCount[_to] = ownedTokensCount[_to].add(1);`; reason=可增长的地址持有数量通过SafeMath风格的add完成加法，关键状态写入所涉及的加法节点受到完整覆盖"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

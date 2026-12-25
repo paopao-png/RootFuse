@@ -1,0 +1,83 @@
+{
+  "solc_version": "^0.4.6",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "invest",
+  "source_code": "function invest(address receiver) payable{\n    \tuint amount = msg.value;\n    \tuint price = getPrice();\n    \tif(price > amount) throw;\n\t\tuint numTokens = amount / price;\n\t\tif (crowdsaleClosed||now<start||safeAdd(tokensSold,numTokens)>maxGoal) throw;\n\t\tif(!msWallet.send(amount)) throw;\n\t\tbalanceOf[receiver] = safeAdd(balanceOf[receiver],amount);\n\t\tamountRaised = safeAdd(amountRaised, amount);\n\t\ttokensSold+=numTokens;\n\t\tif(!tokenReward.transferFrom(beneficiary, receiver, numTokens)) throw;\n        FundTransfer(receiver, amount, true, amountRaised);\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public beneficiary = 0x003230bbe64eccd66f62913679c8966cf9f41166;",
+      "uint public maxGoal = 440000000;",
+      "uint public amountRaised;",
+      "uint public start = 1488294000;",
+      "uint public tokensSold;",
+      "uint[4] public deadlines = [1488297600, 1488902400, 1489507200,1490112000];",
+      "uint[4] public prices = [833333333333333, 909090909090909,952380952380952, 1000000000000000];",
+      "token public tokenReward;",
+      "mapping(address => uint256) public balanceOf;",
+      "bool crowdsaleClosed = false;",
+      "address msWallet = 0x91efffb9c6cd3a66474688d0a48aa6ecfe515aa5;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "getPrice",
+        "code": "function getPrice() constant returns (uint256 price){\n        for(var i = 0; i < deadlines.length; i++)\n            if(now<deadlines[i])\n                return prices[i];\n        return prices[prices.length-1];//should never be returned, but to be sure to not divide by 0\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "safeAdd",
+        "code": "function safeAdd(uint a, uint b) internal returns (uint) {\n    uint c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address sender, address receiver, uint amount) returns(bool success){}"
+      },
+      {
+        "depth": 2,
+        "function_name": "assert",
+        "code": "function assert(bool assertion) internal {\n    if (!assertion) throw;\n  }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function () payable{\n\t\tif(msg.sender != msWallet) //do not trigger investment if the multisig wallet is returning the funds\n        \tinvest(msg.sender);\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=invest; operation=外部输入赋值; code=`uint amount = msg.value;`; reason=amount 直接来自可由调用者控制的 msg.value，并参与后续代币数量计算",
+        "scope=invest; operation=未保护加法状态写入; code=`tokensSold+=numTokens;`; reason=numTokens 由基于 msg.value 的 amount 计算得到，未使用 SafeMath 或同一状态值的有效运算前范围检查即累加写入可增长的 tokensSold 状态变量"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=invest; operation=SafeMath风格加法; code=`if (crowdsaleClosed||now<start||safeAdd(tokensSold,numTokens)>maxGoal) throw;`; reason=tokensSold 与 numTokens 的加法通过 safeAdd 执行，结合上下文中的断言实现可确认该加法节点具有完整的溢出检测",
+        "scope=invest; operation=SafeMath风格加法; code=`balanceOf[receiver] = safeAdd(balanceOf[receiver],amount);`; reason=余额状态更新的加法完整通过 safeAdd 执行，结合上下文中的断言实现可确认该加法节点受到显式溢出保护",
+        "scope=invest; operation=SafeMath风格加法; code=`amountRaised = safeAdd(amountRaised, amount);`; reason=筹款金额状态更新的加法完整通过 safeAdd 执行，结合上下文中的断言实现可确认该加法节点受到显式溢出保护"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

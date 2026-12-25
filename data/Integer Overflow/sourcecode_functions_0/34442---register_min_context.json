@@ -1,0 +1,33 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "register",
+  "source_code": "function register(address newTokenHolder, uint issueAmount) {\n    uint currentTime = block.timestamp;\n    uint unlockTime = currentTime + 365*24*60*60;\n    assert(unlockTime > currentTime);\n    unlockTimes[newTokenHolder] = unlockTime;\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) public unlockTimes;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=register; operation=加法及常量乘法; code=`uint unlockTime = currentTime + 365*24*60*60;`; reason=block.timestamp 派生的 currentTime 参与未经 SafeMath、有效运算前范围检查或编译器默认检查保护的原始整数算术，Solidity ^0.4.24 不保证默认溢出检查",
+        "scope=register; operation=关键状态写入; code=`unlockTimes[newTokenHolder] = unlockTime;`; reason=上述算术结果被写入解锁时间映射这一关键状态"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

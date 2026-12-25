@@ -1,0 +1,58 @@
+{
+  "solc_version": "^0.4.25",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "burn",
+  "source_code": "function burn(uint256 _value) public {\n        require(!freezeTransfer || isOps(), \"all transfers are currently frozen\");\n        require(_value <= balances[msg.sender], \"address has not enough token to burn\");\n        address burner = msg.sender;\n        balances[burner] = balances[burner].sub(_value);\n        totalSupply = totalSupply.sub(_value);\n        emit Burn(burner, _value);\n        emit Transfer(burner, address(0), _value);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public totalSupply;",
+      "bool public freezeTransfer;",
+      "mapping(address => uint256) internal balances;",
+      "mapping(address => bool) private _ops;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;",
+      "using SafeMath for uint64;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "isOps",
+        "code": "function isOps() public view returns(bool) {\n        return _ops[msg.sender];\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=valid_precondition_range_check; code=`require(_value <= balances[msg.sender], \"address has not enough token to burn\");`; reason=该前置检查约束了同一余额作为被减数时减数_value不超过余额",
+        "scope=burn; operation=valid_precondition_range_check; code=`balances[burner] = balances[burner].sub(_value);`; reason=该减法在对应范围检查后执行，且相关余额与_value在期间未被改变",
+        "scope=burn; operation=complete_safemath; code=`balances[burner] = balances[burner].sub(_value);`; reason=余额扣减通过SafeMath风格的sub执行，覆盖该减法的下溢风险",
+        "scope=burn; operation=complete_safemath; code=`totalSupply = totalSupply.sub(_value);`; reason=总供应量扣减通过SafeMath风格的sub执行，覆盖该减法的下溢风险"
+      ],
+      "subtypes": [
+        "complete_safemath",
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

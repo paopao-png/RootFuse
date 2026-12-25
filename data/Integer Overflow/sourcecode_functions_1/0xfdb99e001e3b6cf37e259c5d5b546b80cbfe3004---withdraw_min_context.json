@@ -1,0 +1,82 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "withdraw",
+  "source_code": "function withdraw()\n        isActivated()\n        isHuman()\n        public\n    {\n        uint256 _rID = rID_;\n        uint256 _now = now;\n        uint256 _pID = pIDxAddr_[msg.sender];\n        uint256 _eth;\n        if (_now > round_[_rID].end && round_[_rID].ended == false && round_[_rID].plyr != 0)\n        {\n            F3Ddatasets.EventReturns memory _eventData_;\n\t\t\tround_[_rID].ended = true;\n            _eventData_ = endRound(_eventData_);\n            _eth = withdrawEarnings(_pID);\n            if (_eth > 0)\n                plyr_[_pID].addr.transfer(_eth);\n            _eventData_.compressedData = _eventData_.compressedData + (_now * 1000000000000000000);\n            _eventData_.compressedIDs = _eventData_.compressedIDs + _pID;\n            emit F3Devents.onWithdrawAndDistribute\n            (\n                msg.sender,\n                plyr_[_pID].name,\n                _eth,\n                _eventData_.compressedData,\n                _eventData_.compressedIDs,\n                _eventData_.winnerAddr,\n                _eventData_.winnerName,\n                _eventData_.amountWon,\n                _eventData_.newPot,\n                _eventData_.P3DAmount,\n                _eventData_.genAmount\n            );\n        } else {\n            _eth = withdrawEarnings(_pID);\n            if (_eth > 0)\n                plyr_[_pID].addr.transfer(_eth);\n            emit F3Devents.onWithdraw(_pID, msg.sender, plyr_[_pID].name, _eth, _now);\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "address private admin = 0x449a12CCb1dEfabCEd939b8EB791A4Ae037F5c28;",
+      "string constant public name = \"NOPONZI\";",
+      "uint256 private rndGap_ = 2 minutes;",
+      "uint256 constant private rndInit_ = 1 hours;",
+      "uint256 public rID_;",
+      "mapping (address => uint256) public pIDxAddr_;",
+      "mapping (uint256 => F3Ddatasets.Player) public plyr_;",
+      "mapping (uint256 => mapping (uint256 => F3Ddatasets.PlayerRounds)) public plyrRnds_;",
+      "mapping (uint256 => F3Ddatasets.Round) public round_;",
+      "mapping (uint256 => F3Ddatasets.PotSplit) public potSplit_;",
+      "bool public activated_ = false;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier isActivated() {\n        require(activated_ == true, \"its not ready yet.  check ?eta in discord\");\n        _;\n    }",
+      "modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for *;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "endRound",
+        "code": "function endRound(F3Ddatasets.EventReturns memory _eventData_)\n        private\n        returns (F3Ddatasets.EventReturns)\n    {\n        // setup local rID\n        uint256 _rID = rID_;\n\n        // grab our winning player and team id's\n        uint256 _winPID = round_[_rID].plyr;\n        uint256 _winTID = round_[_rID].team;\n\n        // grab our pot amount\n        uint256 _pot = round_[_rID].pot;\n\n        // calculate our winner share, community rewards, gen share,\n        // p3d share, and amount reserved for next pot\n        uint256 _win = (_pot.mul(48)) / 100;\n        uint256 _com = (_pot / 50);\n        uint256 _gen = (_pot.mul(potSplit_[_winTID].gen)) / 100;\n        uint256 _p3d = (_pot.mul(potSplit_[_winTID].p3d)) / 100;\n        uint256 _res = (((_pot.sub(_win)).sub(_com)).sub(_gen)).sub(_p3d);\n\n        // calculate ppt for round mask\n        uint256 _ppt = (_gen.mul(1000000000000000000)) / (round_[_rID].keys);\n        uint256 _dust = _gen.sub((_ppt.mul(round_[_rID].keys)) / 1000000000000000000);\n        if (_dust > 0)\n        {\n            _gen = _gen.sub(_dust);\n            _res = _res.add(_dust);\n        }\n\n        // pay our winner\n        plyr_[_winPID].win = _win.add(plyr_[_winPID].win);\n\n        // community rewards\n        _com = _com.add(_p3d.sub(_p3d / 2));\n        admin.transfer(_com);\n\n        _res = _res.add(_p3d / 2);\n\n        // distribute gen portion to key holders\n        round_[_rID].mask = _ppt.add(round_[_rID].mask);\n\n        // prepare event data\n        _eventData_.compressedData = _eventData_.compressedData + (round_[_rID].end * 1000000);\n        _eventData_.compressedIDs = _eventData_.compressedIDs + (_winPID * 100000000000000000000000000) + (_winTID * 100000000000000000);\n        _eventData_.winnerAddr = plyr_[_winPID].addr;\n        _eventData_.winnerName = plyr_[_winPID].name;\n        _eventData_.amountWon = _win;\n        _eventData_.genAmount = _gen;\n        _eventData_.P3DAmount = _p3d;\n        _eventData_.newPot = _res;\n\n        // start next round\n        rID_++;\n        _rID++;\n        round_[_rID].strt = now;\n        round_[_rID].end = now.add(rndInit_).add(rndGap_);\n        round_[_rID].pot = _res;\n\n        return(_eventData_);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "withdrawEarnings",
+        "code": "function withdrawEarnings(uint256 _pID)\n        private\n        returns(uint256)\n    {\n        // update gen vault\n        updateGenVault(_pID, plyr_[_pID].lrnd);\n\n        // from vaults\n        uint256 _earnings = (plyr_[_pID].win).add(plyr_[_pID].gen).add(plyr_[_pID].aff);\n        if (_earnings > 0)\n        {\n            plyr_[_pID].win = 0;\n            plyr_[_pID].gen = 0;\n            plyr_[_pID].aff = 0;\n        }\n\n        return(_earnings);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "updateGenVault",
+        "code": "function updateGenVault(uint256 _pID, uint256 _rIDlast)\n        private\n    {\n        uint256 _earnings = calcUnMaskedEarnings(_pID, _rIDlast);\n        if (_earnings > 0)\n        {\n            // put in gen vault\n            plyr_[_pID].gen = _earnings.add(plyr_[_pID].gen);\n            // zero out their earnings by updating mask\n            plyrRnds_[_pID][_rIDlast].mask = _earnings.add(plyrRnds_[_pID][_rIDlast].mask);\n        }\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256 c)\n    {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        require(c / a == b, \"SafeMath mul failed\");\n        return c;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256)\n    {\n        require(b <= a, \"SafeMath sub failed\");\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256 c)\n    {\n        c = a + b;\n        require(c >= a, \"SafeMath add failed\");\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "low",
+      "evidence": [
+        "scope=withdraw; operation=乘法与加法; code=`_eventData_.compressedData = _eventData_.compressedData + (_now * 1000000000000000000);`; reason=区块时间参与未使用 SafeMath 的乘法和加法，但结果仅写入事件数据结构字段",
+        "scope=withdraw; operation=加法; code=`_eventData_.compressedIDs = _eventData_.compressedIDs + _pID;`; reason=由调用者地址映射取得的玩家标识参与未使用 SafeMath 的加法，但结果仅写入事件数据结构字段"
+      ],
+      "reason": "Solidity 版本约束 ^0.4.24 不提供默认算术检查，但目标函数中观察到的未保护算术仅用于事件压缩字段；缺少其到达关键状态写入、余额、金额、转账金额、返回金额或关键条件的源码证据，不能确认该模式。"
+    }
+  ]
+}

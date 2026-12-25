@@ -1,0 +1,24 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "BetPriceLimit",
+  "source_code": "function BetPriceLimit() constant returns(uint min,uint max) {\n\t\tmin = minimumRollPrice;\n\t\tmax = jackpot_/minimumRollDiv;\n\t}",
+  "min_context": {
+    "state_variables": [
+      "uint private constant minimumRollPrice = 10 finney;",
+      "uint private constant minimumRollDiv = 10;",
+      "uint private jackpot_;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

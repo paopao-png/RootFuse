@@ -1,0 +1,61 @@
+{
+  "solc_version": "^0.4.25",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "fallback",
+  "source_code": "function () external payable {\n        require(block.number >= 6660488);\n        require(msg.value == 0 || msg.value >= 0.1 ether);\n        prizeFund += msg.value * 7 / 100;\n        uint transferAmount;\n        support.transfer(msg.value / 10);\n        if (invested[msg.sender] != 0) {\n            uint max = (address(this).balance - prizeFund) * 9 / 10;\n            uint percentage = referrers[msg.sender] == 0x0 ? 4 : 5;\n            uint amount = invested[msg.sender] * percentage / 100 * (block.number - atBlock[msg.sender]) / 5900;\n            if (amount > max) {\n                amount = max;\n            }\n            transferAmount += amount;\n        } else {\n            totalInvestors++;\n        }\n        if (lastInvestor == msg.sender && block.number >= lastInvestedAt + 42) {\n            transferAmount += prizeFund;\n            prizeFund = 0;\n        }\n        if (msg.value > 0) {\n            if (invested[msg.sender] == 0 && msg.data.length == 20) {\n                address referrerAddress = bytesToAddress(bytes(msg.data));\n                require(referrerAddress != msg.sender);\n                if (invested[referrerAddress] >= 1 ether) {\n                    referrers[msg.sender] = referrerAddress;\n                }\n            }\n            if (referrers[msg.sender] != 0x0) {\n                referrers[msg.sender].transfer(msg.value / 10);\n            }\n            lastInvestor = msg.sender;\n            lastInvestedAt = block.number;\n        }\n        atBlock[msg.sender] = block.number;\n        invested[msg.sender] += msg.value;\n        totalInvested += msg.value;\n        if (transferAmount > 0) {\n            msg.sender.transfer(transferAmount);\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "address support = msg.sender;",
+      "uint public prizeFund;",
+      "address public lastInvestor;",
+      "uint public lastInvestedAt;",
+      "uint public totalInvestors;",
+      "uint public totalInvested;",
+      "mapping (address => uint) public invested;",
+      "mapping (address => uint) public atBlock;",
+      "mapping (address => address) public referrers;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "bytesToAddress",
+        "code": "function bytesToAddress(bytes source) internal pure returns (address parsedAddress) {\n        assembly {\n            parsedAddress := mload(add(source,0x14))\n        }\n        return parsedAddress;\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=乘法与复合加法; code=`prizeFund += msg.value * 7 / 100;`; reason=msg.value 参与未经保护的乘法及对奖金资金状态的复合加法，结果写入奖金池。",
+        "scope=fallback; operation=减法与乘法; code=`uint max = (address(this).balance - prizeFund) * 9 / 10;`; reason=合约余额和可增长的 prizeFund 状态参与未经保护的减法及乘法，计算出的上限随后影响支付金额。",
+        "scope=fallback; operation=乘法与减法; code=`uint amount = invested[msg.sender] * percentage / 100 * (block.number - atBlock[msg.sender]) / 5900;`; reason=可增长的 invested 状态、区块高度和 atBlock 状态参与未经保护的乘法及减法，计算结果用于投资者支付金额。",
+        "scope=fallback; operation=复合加法; code=`transferAmount += amount;`; reason=未经保护地将上述金额累加至 transferAmount，而该累计值随后作为转账金额使用。",
+        "scope=fallback; operation=复合加法; code=`transferAmount += prizeFund;`; reason=未经保护地将奖金池状态累加至 transferAmount，而该累计值随后作为转账金额使用。",
+        "scope=fallback; operation=复合加法; code=`invested[msg.sender] += msg.value;`; reason=外部支付值参与未经保护的复合加法并写入用户投资余额状态。",
+        "scope=fallback; operation=复合加法; code=`totalInvested += msg.value;`; reason=外部支付值参与未经保护的复合加法并写入累计投资总额状态。",
+        "scope=fallback; operation=加法; code=`if (lastInvestor == msg.sender && block.number >= lastInvestedAt + 42) {`; reason=可增长的 lastInvestedAt 状态参与未经保护的加法，结果作为决定奖金支付路径的条件。"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=fallback; operation=边界条件中的加法; code=`if (lastInvestor == msg.sender && block.number >= lastInvestedAt + 42) {`; reason=原始加法 lastInvestedAt + 42 直接出现在比较条件中；若加法回绕，比较结果可能失真并影响奖金支付分支。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,55 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "_calcNextPrice",
+  "source_code": "function _calcNextPrice(uint256 _price) internal pure returns(uint256) {\n    return _price\n      .mul(13).div(10)\n      .div(1 finney).mul(1 finney);\n  }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "buy",
+        "code": "function buy(uint256 _id, string _nickname, string _note) public payable whenNotPaused {\n    Lambo storage _lambo = lambos[_id];\n\n    require(_lambo.enabled);\n    require(msg.value  >= _lambo.price);\n    require(msg.sender != _lambo.ownerAddress);\n    require(bytes(_nickname).length <= 50);\n    require(bytes(_note).length <= 100);\n\n    uint256 _price      = _lambo.price;\n    uint256 _commission = _price.div(20);\n    uint256 _payout     = _price - _commission;\n    address _prevOwner  = _lambo.ownerAddress;\n    uint256 _newPrice   = _calcNextPrice(_price);\n\n    if (bytes(_lambo.nickname).length > 0) {\n      delete _lambo.nickname;\n    }\n    \n    if (bytes(_lambo.note).length > 0) {\n      delete _lambo.note;\n    }\n    \n    _lambo.ownerAddress = msg.sender;\n    _lambo.price        = _newPrice;\n    _lambo.nickname     = _nickname;\n    _lambo.note         = _note;\n\n    owner.transfer(_commission);\n    _prevOwner.transfer(_payout);\n\n    Bought(_id, _lambo.model, _lambo.ownerAddress, _lambo.price, _lambo.nickname, _lambo.note);\n  }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "div",
+        "code": "function div(uint256 a, uint256 b) internal pure returns (uint256) {\n    // assert(b > 0); // Solidity automatically throws when dividing by 0\n    uint256 c = a / b;\n    // assert(a == b * c + a % b); // There is no case in which this doesn't hold\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=_calcNextPrice; operation=SafeMath乘法与除法; code=`.mul(13).div(10)`; reason=价格参数参与的乘法和除法均通过SafeMath风格方法调用执行。",
+        "scope=_calcNextPrice; operation=SafeMath除法与乘法; code=`.div(1 finney).mul(1 finney)`; reason=后续除法和乘法也均通过SafeMath风格方法调用执行，与前段共同完整覆盖该返回价格计算链中的算术节点。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

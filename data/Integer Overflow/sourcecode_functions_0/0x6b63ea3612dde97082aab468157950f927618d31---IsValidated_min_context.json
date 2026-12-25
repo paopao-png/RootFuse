@@ -1,0 +1,40 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "IsValidated",
+  "source_code": "function IsValidated(string Hash) public bothAllowed() constant returns(bool) {\n        Execution e = executions[map(Hash)];\n        return e.validated;\n    }",
+  "min_context": {
+    "state_variables": [
+      "address _owner;",
+      "address _filiate;",
+      "mapping (string => uint) private mapExecs;",
+      "Execution[] private executions;"
+    ],
+    "structs": [
+      "struct Execution {\n        uint dateCreated;\n        string hash;\n        bool validated;\n        uint dateValidated;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier bothAllowed() {\n        if(msg.sender != _owner && msg.sender != _filiate) throw;\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "map",
+        "code": "function map(string hash) internal returns(uint) {\n        uint ret = mapExecs[hash];\n        if(ret >= executions.length || !strEqual(executions[ret].hash, hash)) throw;\n        return ret;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "strEqual",
+        "code": "function strEqual(string _a, string _b) internal returns(bool) {\n\t\tbytes memory a = bytes(_a);\n\t\tbytes memory b = bytes(_b);\n\t\tif (a.length != b.length)\n\t\t\treturn false;\n\n\t\tfor (uint i = 0; i < a.length; i ++)\n\t\t\tif (a[i] != b[i])\n\t\t\t\treturn false;\n\t\treturn true;\n\t}"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

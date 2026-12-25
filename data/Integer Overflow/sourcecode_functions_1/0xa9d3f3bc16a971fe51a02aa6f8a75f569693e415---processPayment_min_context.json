@@ -1,0 +1,111 @@
+{
+  "solc_version": "^0.4.23",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "processPayment",
+  "source_code": "function processPayment(address participant, uint payment, bytes32 externalPaymentChecksum) internal {\n        require(payment >= minSale, \"Payment must be greather or equal to sale minimum\");\n        require(bannedParticipants[participant] == false, \"Participant is banned\");\n        uint paymentReminder;\n        uint processedTokenCount;\n        bool soldOut;\n        (paymentReminder, processedTokenCount, soldOut) = exchangeCalculator(tokensSold, payment, 0);\n        uint spent = payment - paymentReminder;\n        bool directPayment = externalPaymentChecksum == \"\";\n        if (participants[participant].identified == false) {\n            uint spendings = participants[participant].processedDirectWeiAmount\n                .add(participants[participant].processedExternalWeiAmount).add(spent);\n            bool hasSuspendedPayments = participants[participant].suspendedDirectWeiAmount > 0 || participants[participant].suspendedExternalWeiAmount > 0;\n            if (hasSuspendedPayments || spendings > unidentifiedSaleLimit) {\n                require(revertSuspendedPayment == false, \"Participant does not comply with KYC\");\n                suspendedPayments = suspendedPayments + payment;\n                if (directPayment) {\n                    participants[participant].suspendedDirectWeiAmount = participants[participant].suspendedDirectWeiAmount.add(payment);\n                } else {\n                    participantSuspendedExternalPaymentChecksums[participant].push(externalPaymentChecksum);\n                    participants[participant].suspendedExternalWeiAmount = participants[participant].suspendedExternalWeiAmount.add(payment);\n                    suspendedExternalPayments[externalPaymentChecksum] = payment;\n                }\n                emit PaymentSuspended(participant);\n                return;\n            }\n        }\n        if (paymentReminder > 0) {\n            if (directPayment) {\n                participant.transfer(paymentReminder);\n            } else {\n                emit ExternalPaymentReminder(paymentReminder, externalPaymentChecksum);\n            }\n        }\n        if (directPayment) {\n            participants[participant].processedDirectWeiAmount = participants[participant].processedDirectWeiAmount.add(spent);\n        } else {\n            participants[participant].processedExternalWeiAmount = participants[participant].processedExternalWeiAmount.add(spent);\n        }\n        require(token.transfer(participant, processedTokenCount), \"Failed to transfer tokens\");\n        if (soldOut) {\n            state = CrowdsaleState.SoldOut;\n        }\n        tokensSold = tokensSold + processedTokenCount;\n        emit PaymentProcessed(spent, participant, externalPaymentChecksum, processedTokenCount);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public constant THRESHOLD1 = 270000000e18;",
+      "uint public constant THRESHOLD2 = 350000000e18;",
+      "uint public constant THRESHOLD3 = 490000000e18;",
+      "uint public constant THRESHOLD4 = 510000000e18;",
+      "uint public tokensSold;",
+      "uint public minSale = 0.01 ether;",
+      "uint public suspendedPayments = 0;",
+      "CrowdsaleToken public token;",
+      "CrowdsaleState public state = CrowdsaleState.Pending;",
+      "ExchangeRate[4] public exchangeRates;",
+      "uint public unidentifiedSaleLimit = 1 ether;",
+      "mapping(address => Participant) public participants;",
+      "mapping(address => bytes32[]) public participantSuspendedExternalPaymentChecksums;",
+      "mapping(bytes32 => uint) public suspendedExternalPayments;",
+      "mapping(address => bool) public bannedParticipants;",
+      "bool public revertSuspendedPayment = false;"
+    ],
+    "structs": [
+      "struct ExchangeRate {\n        uint tokens;\n        uint price;\n    }",
+      "struct Participant {\n        bool identified;\n        uint processedDirectWeiAmount;\n        uint processedExternalWeiAmount;\n        uint suspendedDirectWeiAmount;\n        uint suspendedExternalWeiAmount;\n    }"
+    ],
+    "enums": [
+      "enum CrowdsaleState {\n        Pending, Started, Ended, Paused, SoldOut\n    }"
+    ],
+    "modifiers": [],
+    "using_libraries": [
+      "using MathUtils for uint;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "exchangeCalculator",
+        "code": "function exchangeCalculator(uint salePosition, uint _paymentReminder, uint _processedTokenCount)\n    internal view returns (uint paymentReminder, uint processedTokenCount, bool soldOut)\n    {\n        uint threshold = getTreshold(salePosition);\n        ExchangeRate memory currentExchangeRate = getExchangeRate(threshold);\n\n        // how many round number of portions are left for exchange\n        uint availablePortions = (threshold - salePosition) / currentExchangeRate.tokens;\n\n        // this indicates that there are no leftover tokens that can be exchanged\n        // without stepping over threshold\n        if (availablePortions == 0) {\n            if (threshold == THRESHOLD4) {\n                return (_paymentReminder, _processedTokenCount, true);\n            }\n            // move sale position to current threshold\n            return exchangeCalculator(threshold, _paymentReminder, _processedTokenCount);\n        }\n\n        uint requestedPortions = _paymentReminder / currentExchangeRate.price;\n        uint portions = requestedPortions > availablePortions ? availablePortions : requestedPortions;\n        uint newProcessedTokenCount = _processedTokenCount + portions * currentExchangeRate.tokens;\n        uint newPaymentReminder = _paymentReminder - portions * currentExchangeRate.price;\n        uint newSalePosition = salePosition + newProcessedTokenCount;\n\n        if (newPaymentReminder < currentExchangeRate.price) {\n            return (newPaymentReminder, newProcessedTokenCount, false);\n        }\n        \n        return exchangeCalculator(newSalePosition, newPaymentReminder, newProcessedTokenCount);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "getTreshold",
+        "code": "function getTreshold(uint salePosition) internal pure returns (uint) {\n        if (salePosition < THRESHOLD1) {\n            return THRESHOLD1;\n        }\n        if (salePosition < THRESHOLD2) {\n            return THRESHOLD2;\n        }\n        if (salePosition < THRESHOLD3) {\n            return THRESHOLD3;\n        }\n        if (salePosition < THRESHOLD4) {\n            return THRESHOLD4;\n        }\n\n        assert(false);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "getExchangeRate",
+        "code": "function getExchangeRate(uint threshold) internal view returns (ExchangeRate) {\n        uint8 idx = exchangeRateIdx(threshold);\n\n        ExchangeRate storage rate = exchangeRates[idx];\n\n        require(rate.tokens > 0 && rate.price > 0, \"Exchange rate not set\");\n\n        return rate;\n    }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function () public payable {\n        if (state == CrowdsaleState.Ended) {\n            msg.sender.transfer(msg.value);\n            refundParticipant(msg.sender);\n        } else {\n            require(state == CrowdsaleState.Started, \"Crowdsale currently inactive\");\n            processPayment(msg.sender, msg.value, \"\");\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "proxyExchange",
+        "code": "function proxyExchange(address beneficiary, uint payment, string description, bytes32 checksum)\n    public grantOwnerOrAdmin\n    {\n        require(beneficiary != address(0), \"Beneficiary not specified\");\n        require(bytes(description).length > 0, \"Description not specified\");\n        require(checksum.length > 0, \"Checksum not specified\");\n        // make sure that payment has not been processed yet\n        require(bytes(externalPaymentDescriptions[checksum]).length == 0, \"Payment already processed\");\n\n        processPayment(beneficiary, payment, checksum);\n        \n        externalPaymentDescriptions[checksum] = description;\n        participantExternalPaymentChecksums[beneficiary].push(checksum);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "markParticipantIdentifiend",
+        "code": "function markParticipantIdentifiend(address participant) public grantOwnerOrAdmin notEnded {\n        participants[participant].identified = true;\n\n        if (participants[participant].suspendedDirectWeiAmount > 0) {\n            processPayment(participant, participants[participant].suspendedDirectWeiAmount, \"\");\n            suspendedPayments = suspendedPayments.sub(participants[participant].suspendedDirectWeiAmount);\n            participants[participant].suspendedDirectWeiAmount = 0;\n        }\n\n        if (participants[participant].suspendedExternalWeiAmount > 0) {\n            bytes32[] storage checksums = participantSuspendedExternalPaymentChecksums[participant];\n            for (uint i = 0; i < checksums.length; i++) {\n                processPayment(participant, suspendedExternalPayments[checksums[i]], checksums[i]);\n                suspendedExternalPayments[checksums[i]] = 0;\n            }\n            participants[participant].suspendedExternalWeiAmount = 0;\n            participantSuspendedExternalPaymentChecksums[participant] = new bytes32[](0);\n        }\n    }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "MathUtils",
+        "function_name": "add",
+        "code": "function add(uint a, uint b) internal pure returns (uint) {\n        uint result = a + b;\n\n        if (a == 0 || b == 0) {\n            return result;\n        }\n\n        require(result > a && result > b);\n\n        return result;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=processPayment; operation=减法; code=`uint spent = payment - paymentReminder;`; reason=payment 为函数参数，原始减法未使用 SafeMath 或运算前范围检查，其结果 spent 随后用于参与者已处理金额的关键状态累加",
+        "scope=processPayment; operation=关键状态写入; code=`participants[participant].processedDirectWeiAmount = participants[participant].processedDirectWeiAmount.add(spent);`; reason=spent 到达参与者已处理直接支付金额这一关键状态写入",
+        "scope=processPayment; operation=加法; code=`suspendedPayments = suspendedPayments + payment;`; reason=payment 为函数参数，未经保护的原始加法将结果写入可增长的暂停支付总额状态",
+        "scope=processPayment; operation=加法; code=`tokensSold = tokensSold + processedTokenCount;`; reason=tokensSold 为可增长的售出代币总量状态，未经保护的原始加法将 processedTokenCount 计入该关键供应量状态"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=processPayment; operation=complete_safemath; code=`.add(participants[participant].processedExternalWeiAmount).add(spent);`; reason=该累计消费金额表达式中的两处加法均使用 SafeMath 风格的 add",
+        "scope=processPayment; operation=complete_safemath; code=`participants[participant].suspendedDirectWeiAmount = participants[participant].suspendedDirectWeiAmount.add(payment);`; reason=暂停直接支付金额的关键状态累加使用 SafeMath 风格的 add",
+        "scope=processPayment; operation=complete_safemath; code=`participants[participant].suspendedExternalWeiAmount = participants[participant].suspendedExternalWeiAmount.add(payment);`; reason=暂停外部支付金额的关键状态累加使用 SafeMath 风格的 add",
+        "scope=processPayment; operation=complete_safemath; code=`participants[participant].processedDirectWeiAmount = participants[participant].processedDirectWeiAmount.add(spent);`; reason=已处理直接支付金额的关键状态累加使用 SafeMath 风格的 add",
+        "scope=processPayment; operation=complete_safemath; code=`participants[participant].processedExternalWeiAmount = participants[participant].processedExternalWeiAmount.add(spent);`; reason=已处理外部支付金额的关键状态累加使用 SafeMath 风格的 add"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

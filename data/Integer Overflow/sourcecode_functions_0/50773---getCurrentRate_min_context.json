@@ -1,0 +1,54 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "getCurrentRate",
+  "source_code": "function getCurrentRate() public view returns (uint256) {\n    uint256 elapsedTime = block.timestamp.sub(openingTime);\n    uint num_day = uint(elapsedTime) / 86400;\n    rate = initialRate.sub(num_day.mul(initialRate) / 100);\n    return rate;\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public initialRate;",
+      "uint256 public rate;",
+      "uint256 public openingTime;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=getCurrentRate; operation=complete_safemath; code=`block.timestamp.sub(openingTime)`; reason=时间戳与状态变量 openingTime 的减法通过 SafeMath 的 sub 执行，库实现会在下溢时断言失败。",
+        "scope=getCurrentRate; operation=complete_safemath; code=`num_day.mul(initialRate)`; reason=由时间计算结果和状态变量 initialRate 参与的乘法通过 SafeMath 的 mul 执行，库实现对乘法溢出进行检查。",
+        "scope=getCurrentRate; operation=complete_safemath; code=`rate = initialRate.sub(num_day.mul(initialRate) / 100);`; reason=写入状态变量 rate 的关键减法通过 SafeMath 的 sub 执行，且其内部乘法节点由 SafeMath 的 mul 覆盖；除数常量 100 不会产生整数溢出。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

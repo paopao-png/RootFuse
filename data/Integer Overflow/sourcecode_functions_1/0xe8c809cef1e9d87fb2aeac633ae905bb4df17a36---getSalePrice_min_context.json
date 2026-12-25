@@ -1,0 +1,39 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "getSalePrice",
+  "source_code": "function getSalePrice(uint256 tokensToSell) public view returns(uint) {\n        uint256 saleReturn = formulaContract.calculateSaleReturn(\n            (tokenContract.totalSupply() - uncirculatedSupplyCount) - tokenContract.balanceOf(this),\n            address(this).balance + virtualReserveBalance,\n            weight,\n            tokensToSell\n        );\n        saleReturn = (saleReturn - ((saleReturn * fee) / 1000000));\n        if (saleReturn > address(this).balance) {\n            return address(this).balance;\n        }\n        return saleReturn;\n    }",
+  "min_context": {
+    "state_variables": [
+      "ITradeableAsset public tokenContract;",
+      "IYeekFormula public formulaContract;",
+      "uint32 public weight;",
+      "uint32 public fee=5000;",
+      "uint256 public uncirculatedSupplyCount=0;",
+      "uint256 public virtualReserveBalance=0;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=getSalePrice; operation=减法; code=`(tokenContract.totalSupply() - uncirculatedSupplyCount) - tokenContract.balanceOf(this)`; reason=外部合约返回的供应量和余额与可变状态变量参与未保护的连续减法，结果作为售价公式调用的参数",
+        "scope=getSalePrice; operation=加法; code=`address(this).balance + virtualReserveBalance`; reason=合约余额与可变虚拟储备参与未保护加法，结果作为售价公式调用的储备参数",
+        "scope=getSalePrice; operation=减法和乘法; code=`saleReturn = (saleReturn - ((saleReturn * fee) / 1000000));`; reason=外部公式调用返回的saleReturn与可变费率参与未保护乘法及减法，计算结果最终通过`return saleReturn`作为返回金额返回"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

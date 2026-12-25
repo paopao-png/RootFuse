@@ -1,0 +1,65 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "payment",
+  "source_code": "function payment(address _from,uint256 _tokens) internal{\n        if(balanceOf[this] > _tokens){\n            balanceOf[msg.sender] += _tokens;\n            balanceOf[this] -= _tokens;\n            Transfer(this, _from, _tokens);\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "getBountyTokens",
+        "code": "function getBountyTokens() onlyOwner{\n\t    require(bountyTokens>0);\n\t    payment(bountyAddress,bountyTokens);\n\t    bountyTokens=0;\n\t}"
+      },
+      {
+        "depth": 1,
+        "function_name": "getFoundersTokens",
+        "code": "function getFoundersTokens() onlyOwner{\n\t    require(founderTokens>0);\n\t    payment(founderAddress,founderTokens);\n\t    founderTokens=0;\n\t}"
+      },
+      {
+        "depth": 1,
+        "function_name": "getAdvisersConsultantsTokens",
+        "code": "function getAdvisersConsultantsTokens() onlyOwner{\n\t    require(advisersConsultantTokens>0);\n\t    payment(advisersConsultantsAddress,advisersConsultantTokens);\n\t    advisersConsultantTokens=0;\n\t}"
+      },
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() payable {\n        require(msg.value>0);\n        \n        if(!isPreSaleClosed()){\n            uint256 tokensPreSale = preSaleTotalTokens * msg.value / 1000000000000000000;\n            require(preSaleTotalTokens >= tokensPreSale);\n            payment(msg.sender,tokensPreSale);\n        }\n        else if(!isIcoClosed()){\n             if((icoStart+(7*24*60*60)) >= now){\n                 uint256 tokensWeek1 = 4000 * msg.value / 1000000000000000000;\n                 require(icoSaleTotalTokens >= tokensWeek1);\n                 payment(msg.sender,tokensWeek1);\n                 icoSaleTotalTokens-=tokensWeek1;\n            }\n            else if((icoStart+(14*24*60*60)) >= now){\n                 uint256 tokensWeek2 = 3750 * msg.value / 1000000000000000000;\n                 require(icoSaleTotalTokens >= tokensWeek2);\n                 payment(msg.sender,tokensWeek2);\n                 icoSaleTotalTokens-=tokensWeek2;\n            }\n            else if((icoStart+(21*24*60*60)) >= now){\n                 uint256 tokensWeek3 = 3500 * msg.value / 1000000000000000000;\n                 require(icoSaleTotalTokens >= tokensWeek3);\n                 payment(msg.sender,tokensWeek3);\n                 icoSaleTotalTokens-=tokensWeek3;\n            }\n            else if((icoStart+(28*24*60*60)) >= now){\n                 uint256 tokensWeek4 = 3250 * msg.value / 1000000000000000000;\n                 require(icoSaleTotalTokens >= tokensWeek4);\n                 payment(msg.sender,tokensWeek4);\n                 icoSaleTotalTokens-=tokensWeek4;\n            }\n            else if((icoStart+(35*24*60*60)) >= now){\n                 uint256 tokensWeek5 = 3000 * msg.value / 1000000000000000000;\n                 require(icoSaleTotalTokens >= tokensWeek5);\n                 payment(msg.sender, tokensWeek5);\n                 icoSaleTotalTokens-=tokensWeek5;\n            }\n        }\n\t}"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=payment; operation=加法复合赋值; code=`balanceOf[msg.sender] += _tokens;`; reason=函数参数_tokens与可增长的余额状态参与未经保护的加法，结果写入关键余额状态balanceOf[msg.sender]，且^0.4.18不保证编译器默认溢出检查"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=payment; operation=减法前置范围检查; code=`if(balanceOf[this] > _tokens){`; reason=在余额减法执行前检查同一余额balanceOf[this]严格大于同一减数_tokens，足以保证后续减法不会下溢",
+        "scope=payment; operation=受保护减法; code=`balanceOf[this] -= _tokens;`; reason=该减法使用了前置检查所约束的相同被减数和减数，检查与运算之间未改变这些操作数"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

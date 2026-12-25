@@ -1,0 +1,58 @@
+{
+  "solc_version": "^0.4.2",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "issueTokens",
+  "source_code": "function issueTokens(address _for, uint tokenCount)\n        external\n        payable\n        isCrowdfundingContract\n        returns (bool)\n    {\n        if (tokenCount == 0) {\n            return false;\n        }\n        balances[_for] += tokenCount;\n        totalSupply += tokenCount;\n        Issuance(_for, tokenCount);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public emissionContractAddress = 0x0;",
+      "mapping (address => uint256) balances;",
+      "uint256 public totalSupply;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier isCrowdfundingContract() {\n        // Only emission address is allowed to proceed.\n        if (msg.sender != emissionContractAddress) {\n            throw;\n        }\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "issueTokens",
+        "code": "function issueTokens(address beneficiary, uint investment, uint timestamp, bool sendToFounders)\n        private\n        returns (uint)\n    {\n        uint tokenCount = calculateTokens(investment, timestamp);\n\n        // Ether spent by user.\n        uint roundedInvestment = tokenCount * discountedPrice;\n\n        // Send change back to user.\n        if (sendToFounders && investment > roundedInvestment && !beneficiary.send(investment - roundedInvestment)) {\n            throw;\n        }\n\n        // Update fund's and user's balance and total supply of tokens.\n        icoBalance += investment;\n        coinsIssued += tokenCount;\n        investments[beneficiary] += roundedInvestment;\n\n        // Send funds to founders if investment was made\n        if (sendToFounders && !multisig.send(roundedInvestment)) {\n            // Could not send money\n            throw;\n        }\n\n        if (!humaniqToken.issueTokens(beneficiary, tokenCount)) {\n            // Tokens could not be issued.\n            throw;\n        }\n\n        return tokenCount;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "finishCrowdsale",
+        "code": "function finishCrowdsale()\n        external\n        onlyFounder\n        returns (bool)\n    {\n        if (isICOActive == true) {\n            isICOActive = false;\n            // Founders receive 14% of all created tokens.\n             uint founderBonus = (coinsIssued * 14) / 86;\n             if (!humaniqToken.issueTokens(multisig, founderBonus)) {\n                 // Tokens could not be issued.\n                 throw;\n             }\n        }\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fund",
+        "code": "function fund()\n        public\n        icoActive\n        minInvestment\n        payable\n        returns (uint)\n    {\n        return issueTokens(msg.sender, msg.value, now, true);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fixInvestment",
+        "code": "function fixInvestment(address beneficiary, uint investment, uint timestamp)\n        external\n        icoActive\n        onlyFounder\n        returns (uint)\n    {\n        if (timestamp == 0) {\n            return issueTokens(beneficiary, investment, now, false);\n        }\n\n        return issueTokens(beneficiary, investment, timestamp, false);\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=issueTokens; operation=+=; code=`balances[_for] += tokenCount;`; reason=外部函数参数 tokenCount 参与未受完整 SafeMath、有效运算前范围检查或编译器默认检查保护的加法，结果写入用户余额这一关键状态。",
+        "scope=issueTokens; operation=+=; code=`totalSupply += tokenCount;`; reason=外部函数参数 tokenCount 参与未受完整 SafeMath、有效运算前范围检查或编译器默认检查保护的加法，结果写入总供应量这一关键状态。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

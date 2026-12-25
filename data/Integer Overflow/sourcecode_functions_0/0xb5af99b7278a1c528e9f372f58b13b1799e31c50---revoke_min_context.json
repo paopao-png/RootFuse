@@ -1,0 +1,88 @@
+{
+  "solc_version": "^0.4.23",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "revoke",
+  "source_code": "function revoke(ERC20Basic token) public onlyOwner {\n    require(revocable);\n    require(!revoked[token]);\n    uint256 balance = token.balanceOf(this);\n    uint256 unreleased = releasableAmount(token);\n    uint256 refund = balance.sub(unreleased);\n    revoked[token] = true;\n    token.safeTransfer(owner, refund);\n    emit Revoked();\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public cliff;",
+      "uint256 public start;",
+      "uint256 public duration;",
+      "bool public revocable;",
+      "mapping (address => uint256) public released;",
+      "mapping (address => bool) public revoked;",
+      "address public owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner() {\n    require(msg.sender == owner);\n    _;\n  }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;",
+      "using SafeERC20 for ERC20Basic;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "releasableAmount",
+        "code": "function releasableAmount(ERC20Basic token) public view returns (uint256) {\n    return vestedAmount(token).sub(released[token]);\n  }"
+      },
+      {
+        "depth": 2,
+        "function_name": "vestedAmount",
+        "code": "function vestedAmount(ERC20Basic token) public view returns (uint256) {\n    uint256 currentBalance = token.balanceOf(this);\n    uint256 totalBalance = currentBalance.add(released[token]);\n\n    if (block.timestamp < cliff) {\n      return 0;\n    } else if (block.timestamp >= start.add(duration) || revoked[token]) {\n      return totalBalance;\n    } else {\n      return totalBalance.mul(block.timestamp.sub(start)).div(duration);\n    }\n  }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeERC20",
+        "function_name": "safeTransfer",
+        "code": "function safeTransfer(ERC20Basic token, address to, uint256 value) internal {\n    require(token.transfer(to, value));\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    // Gas optimization: this is cheaper than asserting 'a' not being zero, but the\n    // benefit is lost if 'b' is also tested.\n    // See: https://github.com/OpenZeppelin/openzeppelin-solidity/pull/522\n    if (a == 0) {\n      return 0;\n    }\n\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "div",
+        "code": "function div(uint256 a, uint256 b) internal pure returns (uint256) {\n    // assert(b > 0); // Solidity automatically throws when dividing by 0\n    // uint256 c = a / b;\n    // assert(a == b * c + a % b); // There is no case in which this doesn't hold\n    return a / b;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=revoke; operation=complete_safemath; code=`uint256 refund = balance.sub(unreleased);`; reason=余额与可释放金额的减法完整使用 SafeMath 的 sub 运算，库实现会在下溢时断言失败，结果随后作为转账金额使用。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

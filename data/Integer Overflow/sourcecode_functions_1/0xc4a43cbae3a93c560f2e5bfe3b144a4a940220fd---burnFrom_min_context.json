@@ -1,0 +1,46 @@
+{
+  "solc_version": "^0.4.8",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "burnFrom",
+  "source_code": "function burnFrom(address _from, uint256 _value) returns (bool success) {\n\t\trequire(balanceOf[_from] >= _value);\n\t\trequire(_value <= allowance[_from][msg.sender]);\n        balanceOf[_from] -= _value;\n        totalSupply -= _value;\n        Burn(_from, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public totalSupply;",
+      "mapping (address => uint256) public balanceOf;",
+      "mapping (address => mapping (address => uint256)) public allowance;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=burnFrom; operation=totalSupply 减法; code=`totalSupply -= _value;`; reason=函数参数 _value 参与未受完整保护的减法，结果写入关键供应量状态 totalSupply，且 _value 没有与 totalSupply 对应的运算前下溢范围检查"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=burnFrom; operation=前置范围检查; code=`require(balanceOf[_from] >= _value);`; reason=在余额减法前检查同一余额状态不少于同一减数 _value，可防止该次减法下溢",
+        "scope=burnFrom; operation=被保护的减法; code=`balanceOf[_from] -= _value;`; reason=该减法的被减数 balanceOf[_from] 和减数 _value 均受前述运算前范围检查约束，且检查与运算之间没有改变相关操作数的代码"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

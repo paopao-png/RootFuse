@@ -1,0 +1,51 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "eT",
+  "source_code": "function eT(address _pd, uint _tkA) returns (bool) {\n        balances[msg.sender] = balances[msg.sender].sub(_tkA);\n        balances[_pd] = balances[_pd].add(_tkA);\n        if (!msg.sender.call.value(_tkA)()) revert();\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=eT; operation=complete_safemath; code=`balances[msg.sender] = balances[msg.sender].sub(_tkA);`; reason=余额扣减使用 SafeMath 风格的 sub，库实现对减数不大于被减数进行断言检查",
+        "scope=eT; operation=complete_safemath; code=`balances[_pd] = balances[_pd].add(_tkA);`; reason=余额增加使用 SafeMath 风格的 add，库实现对加法结果不小于原操作数进行断言检查"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

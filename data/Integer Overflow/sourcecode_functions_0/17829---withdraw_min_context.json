@@ -1,0 +1,36 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "withdraw",
+  "source_code": "function withdraw(uint amount) public {\n        require(accountBalances[msg.sender] >= amount);\n        accountBalances[msg.sender] -= amount;\n        msg.sender.call.value(amount)();\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) accountBalances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdraw; operation=前置范围检查; code=`require(accountBalances[msg.sender] >= amount);`; reason=该检查在减法前约束同一余额被减数不小于同一减数 amount",
+        "scope=withdraw; operation=受保护减法; code=`accountBalances[msg.sender] -= amount;`; reason=对应前置检查可保证该余额减法不会发生下溢，且检查与减法之间相关操作数未改变也不存在外部调用"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

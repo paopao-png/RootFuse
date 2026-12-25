@@ -1,0 +1,50 @@
+{
+  "solc_version": "^0.4.23",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "sub",
+  "source_code": "function sub(uint256 a, uint256 b) internal pure returns (uint256)\n    {\n        assert(b <= a);\n        return a - b;\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(\n        address _to, \n        uint256 _value\n    ) \n    public \n    returns (bool) \n    {\n        require(_to != address(0));\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = sub(balances[msg.sender],_value);\n\n            \n\n        balances[_to] = add(balances[_to], _value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(\n        address _from,\n        address _to,\n        uint256 _value\n    )\n    public\n    returns (bool)\n    {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] = sub(balances[_from], _value);\n        \n        \n        balances[_to] = add(balances[_to], _value);\n        allowed[_from][msg.sender] = sub(allowed[_from][msg.sender], _value);\n        emit Transfer(_from, _to, _value);\n        return true;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "decreaseApproval",
+        "code": "function decreaseApproval(\n        address _spender,\n        uint256 _subtractedValue\n    )\n    public\n    returns (bool)\n    {\n        uint256 oldValue = allowed[msg.sender][_spender];\n\n        if (_subtractedValue > oldValue) {\n            allowed[msg.sender][_spender] = 0;\n        } \n        else \n        {\n            allowed[msg.sender][_spender] = sub(oldValue, _subtractedValue);\n        }\n        \n        emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=sub; operation=valid_precondition_range_check; code=`assert(b <= a);`; reason=该断言在减法前约束同一被减数 a 与减数 b，保证 b 不大于 a",
+        "scope=sub; operation=valid_precondition_range_check; code=`return a - b;`; reason=该减法在前置断言控制后执行，且两者之间没有改变 a 或 b 的代码"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

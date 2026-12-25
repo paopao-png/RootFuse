@@ -1,0 +1,51 @@
+{
+  "solc_version": "^0.4.4",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "safeAdd",
+  "source_code": "function safeAdd(uint a, uint b) public pure returns (uint c) {\n        c = a + b;\n        require(c >= a);\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address to, uint tokens) public returns (bool success) {\n        balances[msg.sender] = safeSub(balances[msg.sender], tokens);\n        balances[to] = safeAdd(balances[to], tokens);\n\n        emit Transfer(msg.sender, to, tokens);\n\n        return true;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address from, address to, uint tokens) public returns (bool success) {\n        balances[from] = safeSub(balances[from], tokens);\n        allowed[from][msg.sender] = safeSub(allowed[from][msg.sender], tokens);\n        balances[to] = safeAdd(balances[to], tokens);\n\n        emit Transfer(from, to, tokens);\n\n        return true;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() public payable {\n        require(!ico_finish);\n        require(block.timestamp < fundingEndTime);\n        require(msg.value != 0);\n\n        totalEthInWei = totalEthInWei + msg.value;\n        uint256  amount = 0;\n        uint256 tokenPrice = unitsOneEthCanBuy;\n\n        if (block.timestamp < preIcoFinishTimestamp) {\n            require(msg.value * tokenPrice * 7 / 10 <= (preIcoTotalSupply - preIcoSupply));\n\n            tokenPrice = safeMul(tokenPrice,7);\n            tokenPrice = safeDiv(tokenPrice,10);\n\n            amount = safeMul(msg.value,tokenPrice);\n            preIcoSupply = safeAdd(preIcoSupply,amount);\n\n            balances[msg.sender] = safeAdd(balances[msg.sender],amount);\n            totalSupply = safeAdd(totalSupply,amount);\n\n            emit Transfer(contractAddress, msg.sender, amount);\n        } else {\n            require(msg.value * tokenPrice <= (IcoTotalSupply - IcoSupply));\n\n            amount = safeMul(msg.value,tokenPrice);\n            IcoSupply = safeAdd(IcoSupply,amount);\n            balances[msg.sender] = safeAdd(balances[msg.sender],amount);\n            totalSupply = safeAdd(totalSupply,amount);\n\n            emit Transfer(contractAddress, msg.sender, amount);\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "createTokensForCrypton",
+        "code": "function createTokensForCrypton() public returns (bool success) {\n        require(ico_finish);\n        require(!token_was_created);\n\n        if (block.timestamp > finalTokensIssueTime) {\n            uint256 amount = safeAdd(preIcoSupply, IcoSupply);\n            amount = safeMul(amount,3);\n            amount = safeDiv(amount,10);\n\n            balances[fundsWallet] = safeAdd(balances[fundsWallet],amount);\n            totalSupply = safeAdd(totalSupply,amount);\n            emit Transfer(contractAddress, fundsWallet, amount);\n            token_was_created = true;\n            return true;\n        }\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=safeAdd; operation=加法; code=`c = a + b;`; reason=函数参数 a 和 b 参与未经 SafeMath、运算前范围检查或编译器默认检查保护的原始加法，结果写入返回变量 c。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

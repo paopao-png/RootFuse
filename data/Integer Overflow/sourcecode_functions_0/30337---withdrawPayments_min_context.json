@@ -1,0 +1,22 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "withdrawPayments",
+  "source_code": "function withdrawPayments() external returns (bool success) {\n        uint256 payment = payments[msg.sender];\n        payments[msg.sender] = 0;\n        if (!msg.sender.call.value(payment)()) { throw; }\n        success = true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) private payments;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

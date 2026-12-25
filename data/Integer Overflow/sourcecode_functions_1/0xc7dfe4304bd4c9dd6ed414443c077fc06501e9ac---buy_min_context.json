@@ -1,0 +1,43 @@
+{
+  "solc_version": "^0.4.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "buy",
+  "source_code": "function buy() payable {\n        if(sellsTokens || msg.sender == owner)\n        {\n            uint order   = msg.value / sellPrice;\n            uint can_sell = ERC20(asset).balanceOf(address(this)) / units;\n            if(order > can_sell)\n            {\n                uint256 change = msg.value - (can_sell * sellPrice);\n                order = can_sell;\n                if(!msg.sender.send(change)) throw;\n            }\n            if(order > 0) {\n                if(!ERC20(asset).transfer(msg.sender,order * units)) throw;\n            }\n            UpdateEvent();\n        }\n        else if(!msg.sender.send(msg.value)) throw;\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public asset;",
+      "uint256 public sellPrice;",
+      "uint256 public units;",
+      "bool public sellsTokens;",
+      "address public owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function () payable {\n        buy();\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=buy; operation=乘法及减法; code=`uint256 change = msg.value - (can_sell * sellPrice);`; reason=can_sell源于外部代币合约的余额返回值，sellPrice为状态变量；原始乘法未见完整SafeMath或运算前范围保护，其结果参与change计算并随后作为原生币发送金额",
+        "scope=buy; operation=乘法; code=`if(!ERC20(asset).transfer(msg.sender,order * units)) throw;`; reason=order由msg.value计算并可能受外部代币余额影响，units为状态变量；原始乘法未受完整SafeMath或有效运算前范围检查保护，结果直接作为代币转账金额"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

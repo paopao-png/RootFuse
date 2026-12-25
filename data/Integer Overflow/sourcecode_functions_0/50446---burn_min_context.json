@@ -1,0 +1,50 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "burn",
+  "source_code": "function burn (uint256 _burntAmount) public returns (uint) {\n        totalToken = totalToken.sub(_burntAmount).add(block.timestamp);\n        return totalToken;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public totalToken;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=complete_safemath; code=`totalToken = totalToken.sub(_burntAmount).add(block.timestamp);`; reason=对关键状态变量 totalToken 的减法和后续加法均通过 SafeMath 的 sub 和 add 执行，覆盖了该表达式中可能下溢或溢出的算术节点。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

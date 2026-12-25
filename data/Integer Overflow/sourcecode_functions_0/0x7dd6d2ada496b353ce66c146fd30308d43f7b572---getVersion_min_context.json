@@ -1,0 +1,28 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "getVersion",
+  "source_code": "function getVersion(string version) public view returns (ImplementationProvider) {\n    ImplementationProvider provider = versions[version];\n    return provider;\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping (string => ImplementationProvider) internal versions;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "getImplementation",
+        "code": "function getImplementation(string version, string contractName) public view returns (address) {\n    ImplementationProvider provider = getVersion(version);\n    return provider.getImplementation(contractName);\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

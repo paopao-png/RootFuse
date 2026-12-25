@@ -1,0 +1,41 @@
+{
+  "solc_version": "^0.4.8",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "agreeToTrade",
+  "source_code": "function agreeToTrade(address _from) payable {\n\t    if (!tradeActive[_from]) throw;\n\t    if (weiWantedOf[_from]!=msg.value) throw;\n\t    if (balanceOf[_from]<tokensOfferedOf[_from]) throw;\n\t    if (!_from.send((msg.value*(100-ethTaxRate))/100)) throw;\n\t    balanceOf[_from] -= tokensOfferedOf[_from];\n\t    balanceOf[msg.sender] += (tokensOfferedOf[_from]*(100-tokenTaxRate))/100;\n\t\tbalanceOf[bank] += (tokensOfferedOf[_from]*tokenTaxRate)/100;\n\t\ttradeActive[_from] = false;\n\t}",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public balanceOf;",
+      "mapping (address => uint256) public weiWantedOf;",
+      "mapping (address => uint256) public tokensOfferedOf;",
+      "mapping (address => bool) public tradeActive;",
+      "address public bank;",
+      "uint256 public ethTaxRate = 10;",
+      "uint256 public tokenTaxRate = 5;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=agreeToTrade; operation=乘法和减法; code=`!_from.send((msg.value*(100-ethTaxRate))/100)`; reason=msg.value 与可变状态 ethTaxRate 参与未保护的减法和乘法，计算结果直接作为转账金额",
+        "scope=agreeToTrade; operation=减法复合赋值; code=`balanceOf[_from] -= tokensOfferedOf[_from];`; reason=可增长的余额状态和挂单数量参与未保护的下溢敏感减法，并写入余额状态；此前余额检查与该运算之间存在 `_from.send` 调用，不能确认其构成有效的运算前保护",
+        "scope=agreeToTrade; operation=乘法、减法和加法复合赋值; code=`balanceOf[msg.sender] += (tokensOfferedOf[_from]*(100-tokenTaxRate))/100;`; reason=可增长的挂单数量与可变税率参与未保护的减法和乘法，结果写入余额状态",
+        "scope=agreeToTrade; operation=乘法和加法复合赋值; code=`balanceOf[bank] += (tokensOfferedOf[_from]*tokenTaxRate)/100;`; reason=可增长的挂单数量和可变税率参与未保护的乘法，结果写入银行余额状态"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

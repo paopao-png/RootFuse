@@ -1,0 +1,31 @@
+{
+  "solc_version": "^0.4.17",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "isContract",
+  "source_code": "function isContract(address addr) internal view returns (bool) {\n        uint size;\n        assembly { size := extcodesize(addr) }\n        return size > 0;\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "buy",
+        "code": "function buy() public payable returns(bool) {\n        if(msg.value > 0) {\n            if(isContract(FundingAssetAddress)) {\n                if(FundingAssetAddress.call.value(msg.value)(bytes4(bytes32(keccak256(\"receivePayment(address,uint8)\"))), msg.sender, typeId)) {\n                    EventInputPaymentReceived(msg.sender, msg.value, typeId);\n                    return true;\n                } else {\n                    revert();\n                }\n            }\n            else {\n                revert();\n            }\n        } else {\n            revert();\n        }\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fallback",
+        "code": "function () public payable {\n        buy();\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

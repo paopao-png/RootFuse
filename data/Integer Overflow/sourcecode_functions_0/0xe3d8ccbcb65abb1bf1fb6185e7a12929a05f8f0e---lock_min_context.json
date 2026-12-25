@@ -1,0 +1,57 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "lock",
+  "source_code": "function lock() public onlyOwner returns (bool){\n      require(!isLocked);\n      require(tokenBalance() > 0);\n      start_time = now;\n      end_time = start_time.add(fifty_two_weeks);\n      isLocked = true;\n  }",
+  "min_context": {
+    "state_variables": [
+      "token token_reward;",
+      "bool public isLocked = false;",
+      "uint256 public start_time;",
+      "uint256 public end_time;",
+      "uint256 public fifty_two_weeks = 30067200;",
+      "address public owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner() {\n    require(msg.sender == owner);\n    _;\n  }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "tokenBalance",
+        "code": "function tokenBalance() constant public returns (uint256){\n    return token_reward.balanceOf(this);\n  }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=lock; operation=complete_safemath; code=`end_time = start_time.add(fifty_two_weeks);`; reason=对开始时间与周期的加法使用了 SafeMath 的 add，关键时间状态写入前的该加法由安全库完整覆盖"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

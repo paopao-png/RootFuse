@@ -1,0 +1,72 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "createOffer",
+  "source_code": "function createOffer(uint256 _tokenId) external payable whenNotFrozen {\n        require(msg.value >= minimumTotalValue, \"offer total value must be above minimumTotalValue\");\n        uint256 _offerCut = offerCut;\n        uint256 offerPrice = _computeOfferPrice(msg.value, _offerCut);\n        Offer storage previousOffer = tokenIdToOffer[_tokenId];\n        uint256 previousExpiresAt = previousOffer.expiresAt;\n        uint256 toRefund = 0;\n        if (_offerExists(previousExpiresAt)) {\n            uint256 previousOfferTotal = uint256(previousOffer.total);\n            if (_isOfferActive(previousExpiresAt)) {\n                uint256 previousPriceForOwner = _computeOfferPrice(previousOfferTotal, uint256(previousOffer.offerCut));\n                uint256 minimumOverbidPrice = _computeMinimumOverbidPrice(previousPriceForOwner);\n                require(offerPrice >= minimumOverbidPrice, \"overbid price must match minimum price increment criteria\");\n            }\n            uint256 cfoEarnings = previousOffer.unsuccessfulFee;\n            toRefund = previousOfferTotal - cfoEarnings;\n            totalCFOEarnings += cfoEarnings;\n        }\n        uint256 newExpiresAt = now + globalDuration;\n        address previousBidder;\n        if (toRefund > 0) {\n            previousBidder = previousOffer.bidder;\n        }\n        tokenIdToOffer[_tokenId] = Offer(\n            uint64(newExpiresAt),\n            msg.sender,\n            uint16(_offerCut),\n            uint128(msg.value),\n            uint128(unsuccessfulFee)\n        );\n        if (toRefund > 0) {\n            _tryPushFunds(\n                _tokenId,\n                previousBidder,\n                toRefund\n            );\n        }\n        emit OfferCreated(\n            _tokenId,\n            msg.sender,\n            newExpiresAt,\n            msg.value,\n            offerPrice\n        );\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (uint256 => Offer) public tokenIdToOffer;",
+      "uint256 public globalDuration;",
+      "uint256 public minimumTotalValue;",
+      "uint256 public minimumPriceIncrement;",
+      "uint256 public unsuccessfulFee;",
+      "uint256 public offerCut;",
+      "uint256 public totalCFOEarnings;",
+      "uint256 public totalLostAndFoundBalance;",
+      "bool public frozen = false;"
+    ],
+    "structs": [
+      "struct Offer {\n        // Time when offer expires\n        uint64 expiresAt;\n        // Bidder The creator of the offer\n        address bidder;\n        // Offer cut in basis points, which ranges from 0-10000.\n        // It's the cut that CFO takes when the offer is successfully accepted by the owner.\n        // This is stored in the offer struct so that it won't be changed if COO updates\n        // the `offerCut` for new offers.\n        uint16 offerCut;\n        // Total value (in wei) a bidder sent in msg.value to create the offer\n        uint128 total;\n        // Fee (in wei) that CFO takes when the offer is expired or overbid.\n        // This is stored in the offer struct so that it won't be changed if COO updates\n        // the `unsuccessfulFee` for new offers.\n        uint128 unsuccessfulFee;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier whenNotFrozen() {\n        require(!frozen, \"contract needs to not be frozen\");\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_computeOfferPrice",
+        "code": "function _computeOfferPrice(uint256 _total, uint256 _offerCut) internal pure returns (uint256) {\n        return _total * 1e4 / (1e4 + _offerCut);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_offerExists",
+        "code": "function _offerExists(uint256 _expiresAt) internal pure returns (bool) {\n        return _expiresAt > 0;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_isOfferActive",
+        "code": "function _isOfferActive(uint256 _expiresAt) internal view returns (bool) {\n        return now < _expiresAt;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_computeMinimumOverbidPrice",
+        "code": "function _computeMinimumOverbidPrice(uint256 _offerPrice) internal view returns (uint256) {\n        return _offerPrice * (1e4 + minimumPriceIncrement) / 1e4;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "_tryPushFunds",
+        "code": "function _tryPushFunds(uint256 _tokenId, address _to, uint256 _amount) internal {\n        // Sending the amount of eth in wei, and handling the failure.\n        // The gas spent transferring funds has a set upper limit\n        bool success = _to.send(_amount);\n        if (!success) {\n            // If failed sending to the `_to` address, then keep the amount under the LostAndFound account by\n            // accumulating totalLostAndFoundBalance.\n            totalLostAndFoundBalance = totalLostAndFoundBalance + _amount;\n\n            // Emitting the event lost amount.\n            emit PushFundsFailed(_tokenId, _to, _amount);\n        }\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=createOffer; operation=减法; code=`toRefund = previousOfferTotal - cfoEarnings;`; reason=两个操作数来自可由历史报价累积形成的存储字段，减法在未见SafeMath或同一操作数运算前下溢检查的情况下计算退款金额，并由后续资金发送路径使用",
+        "scope=createOffer; operation=复合加法; code=`totalCFOEarnings += cfoEarnings;`; reason=存储中的费用金额参与未受保护的加法，结果写入关键的累计费用状态",
+        "scope=createOffer; operation=不安全窄化转换; code=` tokenIdToOffer[_tokenId] = Offer( uint64(newExpiresAt), msg.sender, uint16(_offerCut), uint128(msg.value), uint128(unsuccessfulFee) );`; reason=外部输入msg.value未经范围验证即窄化为uint128并写入报价存储结构中的total金额字段，转换可能截断金额"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

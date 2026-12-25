@@ -1,0 +1,44 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "Collect",
+  "source_code": "function Collect(uint _am) public payable {\n        if(_am <= Accounts[msg.sender]) {\n            if(msg.sender.call.value(_am)()) {\n                Accounts[msg.sender] = Accounts[msg.sender].sub(_am);\n            }\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) public Accounts;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=Collect; operation=complete_safemath; code=`Accounts[msg.sender] = Accounts[msg.sender].sub(_am);`; reason=账户余额的减法通过 SafeMath 风格的 sub 完整执行，库实现会在减法前断言减数不大于被减数。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

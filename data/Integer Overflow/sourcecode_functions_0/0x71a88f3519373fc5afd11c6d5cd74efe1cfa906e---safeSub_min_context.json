@@ -1,0 +1,40 @@
+{
+  "solc_version": "0.4.6",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "safeSub",
+  "source_code": "function safeSub(uint a, uint b) internal returns (uint) {\n    assert(b <= a);\n    return a - b;\n  }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "assert",
+        "code": "function assert(bool assertion) internal {\n    if (!assertion) throw;\n  }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=safeSub; operation=前置范围检查; code=`assert(b <= a);`; reason=该检查在减法前约束同一减数 b 不大于被减数 a，可防止 a - b 发生下溢",
+        "scope=safeSub; operation=受保护减法; code=`return a - b;`; reason=该减法的操作数与前置检查一致，且检查与运算之间未改变相关操作数"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

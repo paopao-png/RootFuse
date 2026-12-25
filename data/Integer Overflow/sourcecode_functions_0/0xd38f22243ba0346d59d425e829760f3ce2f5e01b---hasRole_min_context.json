@@ -1,0 +1,29 @@
+{
+  "solc_version": "^0.4.17",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "hasRole",
+  "source_code": "function hasRole(string roleName) public view returns (bool) {\n        return roles.knownRoleNames(contractHash, keccak256(roleName));\n    }",
+  "min_context": {
+    "state_variables": [
+      "RolesI public roles;",
+      "bytes32 public contractHash;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "senderHasRole",
+        "code": "function senderHasRole(string roleName) public view returns (bool) {\n        return hasRole(roleName) && roles.roleList(contractHash, keccak256(roleName), msg.sender);\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

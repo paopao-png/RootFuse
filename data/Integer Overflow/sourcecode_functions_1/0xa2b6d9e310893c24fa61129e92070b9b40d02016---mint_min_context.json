@@ -1,0 +1,58 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "mint",
+  "source_code": "function mint(address user, uint64 amount) public onlyMinter {\n    require(hodlers[user].canWithdrawPeriod != 0);\n    require(hodlers[user].balance + amount > hodlers[user].balance);\n    hodlers[user].balance += amount;\n    totalSupply += amount;\n    Mint(user, amount);\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => Hodler) public hodlers;",
+      "address minter;",
+      "uint256 public totalSupply;"
+    ],
+    "structs": [
+      "struct Hodler {\n    bytes16 username;\n    uint64 balance;\n    uint16 canWithdrawPeriod;\n  }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyMinter() {\n    require(msg.sender == minter);\n    _;\n  }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=mint; operation=+=; code=`totalSupply += amount;`; reason=函数参数 amount 参与未受完整显式保护的加法并写入关键供应量状态 totalSupply，当前编译版本约束不保证 Solidity 0.8+ 默认检查。"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=mint; operation=+; code=`require(hodlers[user].balance + amount > hodlers[user].balance);`; reason=原始加法表达式直接位于 require 的比较条件中，比较依赖可能发生回绕的加法结果。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=mint; operation=前置范围检查; code=`require(hodlers[user].balance + amount > hodlers[user].balance);`; reason=该检查在余额加法前验证加法结果大于原余额，从而排除 amount 为正时的无符号加法回绕。",
+        "scope=mint; operation=+=; code=`hodlers[user].balance += amount;`; reason=该余额加法使用与前置检查相同的 hodlers[user].balance 和 amount，检查后相关操作数未改变且不存在外部调用。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

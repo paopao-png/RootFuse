@@ -1,0 +1,80 @@
+{
+  "solc_version": "^0.4.21",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "joinPillar",
+  "source_code": "function joinPillar(uint256 _kittyId, uint8 _pillarIdx, uint256 _rId) external payable {\n\t\trequire(!paused_, \"game is paused\");\n        require(msg.value == joinFee_, \"incorrect join fee\");\n\t\trequire((_pillarIdx>=0)&&(_pillarIdx<=2), \"there is no such pillar here\");\n        require(msg.sender == kittyCore.ownerOf(_kittyId), \"sender not owner of kitty\");\n\t\trequire(kittyRounds_[_kittyId][currentRId_].contribution==0, \"kitty has already joined a pillar this round\");\n\t\trequire(_rId == currentRId_, \"round has ended, wait for next round\");\n\t\tuint256 _pId = pIdByAddress_[msg.sender];\n        if (_pId == 0) {\n\t\t\tcurrentPId_ = currentPId_.add(1);\n\t\t\tpIdByAddress_[msg.sender] = currentPId_;\n\t\t\tplayers_[currentPId_].ownerAddr = msg.sender;\n\t\t\t_pId = currentPId_;\n\t\t\temit PlayerJoined\n\t\t\t(\n\t\t\t\tmsg.sender,\n\t\t\t\t_pId,\n\t\t\t\tnow\n\t\t\t);\n\t\t}\n\t\tjoinPillarCore(_pId, _kittyId, _pillarIdx);\n\t}",
+  "min_context": {
+    "state_variables": [
+      "KittyCoreInterface private kittyCore;",
+      "uint256 public contributionTarget_ = 100;",
+      "bool public paused_ = false;",
+      "uint256 public joinFee_ = 10000000000000000;",
+      "uint256 public totalDeveloperCut_ = 0;",
+      "uint256 public minPower_ = 3;",
+      "uint256 public maxPower_ = 20;",
+      "uint256 public currentRId_;",
+      "mapping (uint256 => KittyPillarDataSets.Round) public round_;",
+      "uint256 private currentPId_;",
+      "mapping (address => uint256) public pIdByAddress_;",
+      "mapping (uint8 => mapping (uint256 => KittyPillarDataSets.Pillar)) public pillarRounds_;",
+      "mapping (uint256 => KittyPillarDataSets.Player) public players_;",
+      "mapping (uint256 => mapping (uint256 => uint256[])) public playerRounds_;",
+      "mapping (uint256 => mapping (uint256 => KittyPillarDataSets.KittyRound)) public kittyRounds_;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "joinPillarCore",
+        "code": "function joinPillarCore(uint256 _pId, uint256 _kittyId, uint8 _pillarIdx) private {\n\t\t//record kitty under player for this round\n\t\tplayerRounds_[_pId][currentRId_].push(_kittyId);\n\t\t\t\t\t\t\n\t\t//calculate kitty's power\n\t\tuint256 minPower = minPower_;\n\t\tif (pillarRounds_[_pillarIdx][currentRId_].totalContributions<(round_[currentRId_].targetContributions/2)) { //pillar under half, check other pillars\n\t\t\tuint8 i;\n\t\t\tfor (i=0; i<3; i++) {\n\t\t\t\tif (i!=_pillarIdx) {\n\t\t\t\t\tif (pillarRounds_[i][currentRId_].totalContributions >= (round_[currentRId_].targetContributions/2)) {\n\t\t\t\t\t\tminPower = maxPower_/2; //minimum power increases, so to help the low pillar grow faster\n\t\t\t\t\t\tbreak;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\t\t\t\n\t\tuint256 genes;\n        ( , , , , , , , , , genes) = kittyCore.getKitty(_kittyId);\t\t\n\t\tuint256 _contribution = ((getKittyPower(genes) % maxPower_) + minPower); //from min to max power\n\t\t\n\t\t// add to kitty round\n\t\tuint256 joinedTime = now;\n\t\tkittyRounds_[_kittyId][currentRId_].pillar = _pillarIdx;\n\t\tkittyRounds_[_kittyId][currentRId_].contribution = _contribution;\n\t\tkittyRounds_[_kittyId][currentRId_].kittyOwnerPId = _pId;\n\t\tkittyRounds_[_kittyId][currentRId_].timeStamp = joinedTime;\n\t\t\n\t\t// update current round's info\n\t\tpillarRounds_[_pillarIdx][currentRId_].totalContributions = pillarRounds_[_pillarIdx][currentRId_].totalContributions.add(_contribution);\n\t\tpillarRounds_[_pillarIdx][currentRId_].kittyIds.push(_kittyId);\n\t\t\t\t\n\t\t//update current round pot\n\t\ttotalDeveloperCut_ = totalDeveloperCut_.add((joinFee_/100).mul(4)); //4% developer fee\n\t\tround_[currentRId_].pot = round_[currentRId_].pot.add((joinFee_/100).mul(96)); //update pot minus fee\n\t\t\n\t\temit KittyJoined\n\t\t(\n\t\t\tmsg.sender,\n\t\t\t_kittyId,\n\t\t\t_pillarIdx,\n\t\t\t_contribution,\n\t\t\tcurrentRId_,\n\t\t\tjoinedTime\n\t\t);\n\t\t\n\t\t//if meet target contribution, end round\n\t\tif (pillarRounds_[_pillarIdx][currentRId_].totalContributions >= round_[currentRId_].targetContributions) {\t\t\t\n\t\t\tendRound(_pillarIdx);\n\t\t}\t\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "getKittyPower",
+        "code": "function getKittyPower(uint256 kittyGene) private view returns(uint256) {\n\t\treturn (uint(keccak256(abi.encodePacked(kittyGene,\n\t\t\tblockhash(block.number - 1),\n\t\t\tblockhash(block.number - 2),\n\t\t\tblockhash(block.number - 4),\n\t\t\tblockhash(block.number - 7))\n\t\t)));\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "endRound",
+        "code": "function endRound(uint8 _wonPillarIdx) private {\n\t\t\t\t\n\t\t//distribute pot\n\t\tuint256 numWinners = pillarRounds_[_wonPillarIdx][currentRId_].kittyIds.length;\n\t\t\t\t\t\t\n\t\t\n\t\tuint256 numFirstMovers = numWinners / 2; //half but rounded floor\n\t\t\n\t\t//perform round up if required\n\t\tif ((numFirstMovers * 2) < numWinners) {\n\t\t\tnumFirstMovers = numFirstMovers.add(1);\n\t\t}\n\t\t\n\t\tuint256 avgTokensPerWinner = round_[currentRId_].pot/numWinners;\n\t\t\n\t\t//first half (round up) of the pillar kitties get 20% extra off the pot to reward the precision, strength and valor!\n\t\tuint256 tokensPerFirstMovers = avgTokensPerWinner.add(avgTokensPerWinner.mul(2) / 10);\n\t\t\n\t\t//the rest of the pot is divided by the rest of the followers\n\t\tuint256 tokensPerFollowers = (round_[currentRId_].pot - (numFirstMovers.mul(tokensPerFirstMovers))) / (numWinners-numFirstMovers);\n\t\t\n\t\tuint256 totalEthCount = 0;\n\t\t\t\t\t\t\t\t\n\t\tfor(uint256 i = 0; i < numWinners; i++) {\n\t\t\tuint256 kittyId = pillarRounds_[_wonPillarIdx][currentRId_].kittyIds[i];\n\t\t\tif (i < numFirstMovers) {\n\t\t\t\tplayers_[kittyRounds_[kittyId][currentRId_].kittyOwnerPId].totalEth = players_[kittyRounds_[kittyId][currentRId_].kittyOwnerPId].totalEth.add(tokensPerFirstMovers);\n\t\t\t\ttotalEthCount = totalEthCount.add(tokensPerFirstMovers);\n\t\t\t} else {\n\t\t\t\tplayers_[kittyRounds_[kittyId][currentRId_].kittyOwnerPId].totalEth = players_[kittyRounds_[kittyId][currentRId_].kittyOwnerPId].totalEth.add(tokensPerFollowers);\n\t\t\t\ttotalEthCount = totalEthCount.add(tokensPerFollowers);\n\t\t\t}\t\t\t\n\t\t}\n\t\t\n\t\t\t\t\n\t\t//set round param to end\n\t\tround_[currentRId_].pillarWon = _wonPillarIdx;\n\t\tround_[currentRId_].timeEnded = now;\n\t\tround_[currentRId_].ended = true;\n\n\t\temit RoundEnded(\n\t\t\tcurrentRId_,\n\t\t\t_wonPillarIdx,\n\t\t\tround_[currentRId_].timeEnded\n\t\t);\t\t\n\t\t\n\t\t//start next round\n\t\tcurrentRId_ = currentRId_.add(1);\n\t\tround_[currentRId_].pot = 0;\n\t\tround_[currentRId_].targetContributions = contributionTarget_;\n\t\tround_[currentRId_].timeStarted = now;\n\t\tround_[currentRId_].ended = false;\t\t\n\t}"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    require(c >= a, \"SafeMath add failed\");\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n      return 0;\n    }\n    c = a * b;\n\trequire(c / a == b, \"SafeMath mul failed\");\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=joinPillar; operation=SafeMath加法保护; code=`currentPId_ = currentPId_.add(1);`; reason=对可增长的玩家标识状态变量执行递增时，唯一的加法节点由SafeMath风格的add完整覆盖，结果随后写入关键状态变量currentPId_。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

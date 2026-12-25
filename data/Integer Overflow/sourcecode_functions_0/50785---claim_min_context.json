@@ -1,0 +1,46 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "claim",
+  "source_code": "function claim(address _payout, address _fee) public {\n        require(claimed[msg.sender] == 1 || block.timestamp >= 60);\n        balanceOf[msg.sender] = balanceOf[msg.sender].sub(claimAmount);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public claimAmount;",
+      "mapping (address => uint256) public balanceOf;",
+      "mapping (address => uint) public claimed;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=claim; operation=complete_safemath; code=`balanceOf[msg.sender] = balanceOf[msg.sender].sub(claimAmount);`; reason=余额状态写入所用的减法通过 SafeMath 风格的 sub 完整执行，库实现会在减法前断言减数不大于被减数。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

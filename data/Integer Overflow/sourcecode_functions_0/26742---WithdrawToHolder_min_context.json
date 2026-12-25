@@ -1,0 +1,43 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "WithdrawToHolder",
+  "source_code": "function WithdrawToHolder(address _addr, uint _wei) public payable {\n        if(Holders[_addr] >= _wei) {\n            _addr.call.value(_wei)();\n            Holders[_addr] -= _wei;\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) public Holders;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=WithdrawToHolder; operation=减法状态写入; code=`Holders[_addr] -= _wei;`; reason=外部参数 `_wei` 与可变余额状态 `Holders[_addr]` 参与未使用 SafeMath 的减法，结果写回余额这一关键状态；编译版本 `^0.4.24` 不提供 Solidity 0.8+ 默认算术检查，且此前外部调用可能改变相关状态。"
+      ]
+    }
+  ],
+  "uncertain_patterns": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "low",
+      "evidence": [
+        "scope=WithdrawToHolder; operation=减法前条件检查; code=`if(Holders[_addr] >= _wei) {`; reason=该条件在形式上约束了余额减法的操作数。",
+        "scope=WithdrawToHolder; operation=外部调用; code=`_addr.call.value(_wei)();`; reason=前置检查与后续减法之间存在可能重入并改变 `Holders[_addr]` 的外部调用。",
+        "scope=WithdrawToHolder; operation=被保护候选减法; code=`Holders[_addr] -= _wei;`; reason=该减法是前述条件检查拟保护的目标算术。"
+      ],
+      "reason": "无法确认 valid_precondition_range_check，因为检查与减法之间的外部调用可能改变同一余额状态；源码中也未观察到完整 SafeMath 调用。"
+    }
+  ]
+}

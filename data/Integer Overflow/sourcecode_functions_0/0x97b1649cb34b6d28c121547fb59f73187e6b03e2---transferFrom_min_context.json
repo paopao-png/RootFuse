@@ -1,0 +1,43 @@
+{
+  "solc_version": "^0.4.21",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transferFrom",
+  "source_code": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success){\n        require(_value <= allowance[_from][msg.sender]);\n        allowance[_from][msg.sender] -= _value;\n        _transfer(_from, _to, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public balanceOf;",
+      "mapping (address => mapping (address => uint256)) public allowance;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_transfer",
+        "code": "function _transfer(address _from, address _to, uint256 _value) internal {\n\n      //避免转帐的地址是0x0\n      require(_to != 0x0);\n\n      //检查发送者是否拥有足够余额\n      require(balanceOf[_from] >= _value);\n\n      //检查是否溢出\n      require(balanceOf[_to] + _value > balanceOf[_to]);\n\n      //保存数据用于后面的判断\n      uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n      //从发送者减掉发送额\n      balanceOf[_from] -= _value;\n\n      //给接收者加上相同的量\n      balanceOf[_to] += _value;\n\n      //通知任何监听该交易的客户端\n      Transfer(_from, _to, _value);\n\n      //判断买、卖双方的数据是否和转换前一致\n      assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=运算前范围检查; code=`require(_value <= allowance[_from][msg.sender]);`; reason=该检查以同一 allowance 存储项为被减数，限制 _value 不超过该被减数",
+        "scope=transferFrom; operation=受保护的减法; code=`allowance[_from][msg.sender] -= _value;`; reason=该减法前已验证 _value 不大于同一 allowance 存储项，且检查与减法之间相关操作数未改变"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

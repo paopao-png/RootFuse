@@ -1,0 +1,1 @@
+The getOwner function is a constant read-only accessor that returns the private state variable `owner`. It takes no input, performs no arithmetic, external calls, authorization checks, or state updates, and its result depends only on the current stored owner address. Calling it exposes the contract’s recorded owner address while leaving all contract state and assets unchanged.

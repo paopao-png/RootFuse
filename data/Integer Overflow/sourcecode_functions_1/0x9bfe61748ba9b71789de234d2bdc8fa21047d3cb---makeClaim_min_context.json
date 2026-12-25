@@ -1,0 +1,45 @@
+{
+  "solc_version": "^0.4.2",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "makeClaim",
+  "source_code": "function makeClaim( uint dealId ) payable returns(ReturnValue){\n        Deal deal = _deals[dealId];\n        bool errorDetected = false;\n        string memory error;\n    \tif( !_deals[dealId].active ){\n    \t    error = \"deal is not active\";\n    \t    errorDetected = true;\n    \t}\n        if( deal.startTime + deal.claimDurationInSec < now ){\n            error = \"claim phase already ended\";\n            errorDetected = true;\n        }\n        if( msg.value != deal.claimDepositInWei ){\n            error = \"msg.value must be equal to claim deposit unit\";\n            errorDetected = true;\n        }\n    \tif( deal.claims[msg.sender] ){\n    \t    error = \"cannot claim twice with the same address\";\n            errorDetected = true;\n    \t}\n    \tif( errorDetected ){\n    \t    Claim( msg.sender, dealId, false, error );\n    \t    if( ! msg.sender.send(msg.value) ) throw;\n    \t    return ReturnValue.Error;\n    \t}\n        deal.claimSum += deal.claimValueInWei;\n        deal.claims[msg.sender] = true;\n\t    deal.numClaims++;\n\t    Claim( msg.sender, dealId, true, \"all good\" );\n\t    if( deal.numClaims == deal.minNumClaims ) EnoughClaims( dealId );\n    \treturn ReturnValue.Ok;\n    }",
+  "min_context": {
+    "state_variables": [
+      "Deal[]  _deals;"
+    ],
+    "structs": [
+      "struct Deal{\n        mapping(address=>uint) deposit;\n        uint                   depositSum;\n        mapping(address=>bool) claims;\n\t    uint \t\t           numClaims;\n        uint                   claimSum;\n\n        uint                   startTime;\n        uint                   depositDurationInSec;\n        uint                   claimDurationInSec;\n        uint                   claimDepositInWei;\n        uint                   claimValueInWei;\n     \tuint                   minNumClaims;\n        \n        bool                   active;\n        bool                   fullyFunded;\n    }"
+    ],
+    "enums": [
+      "enum ReturnValue { Ok, Error }"
+    ],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=makeClaim; operation=加法复合赋值; code=`deal.claimSum += deal.claimValueInWei;`; reason=可增长的索赔累计值参与未经保护的加法，结果写入关键的索赔金额累计状态",
+        "scope=makeClaim; operation=自增; code=`deal.numClaims++;`; reason=可增长的索赔计数在未经保护的自增后写入关键计数状态，并影响后续领取数量条件"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=makeClaim; operation=边界条件中的原始加法; code=`if( deal.startTime + deal.claimDurationInSec < now ){`; reason=未经保护的加法直接出现在if比较条件中，时间戳与持续时间之和可能回绕后影响领取阶段是否结束的判断"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

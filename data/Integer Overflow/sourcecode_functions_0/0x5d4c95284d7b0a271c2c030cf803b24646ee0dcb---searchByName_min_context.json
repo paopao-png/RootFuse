@@ -1,0 +1,22 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "searchByName",
+  "source_code": "function searchByName(string name) constant returns (address[]) {\n        return indexedByName[name];\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (string => address[]) indexedByName;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

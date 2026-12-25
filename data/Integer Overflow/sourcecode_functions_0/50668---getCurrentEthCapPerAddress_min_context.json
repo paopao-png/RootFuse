@@ -1,0 +1,59 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "getCurrentEthCapPerAddress",
+  "source_code": "function getCurrentEthCapPerAddress() public constant returns(uint) {\n        uint time = block.timestamp;\n        uint timeSinceStartInSec = time.sub(startGeneralSale);\n        uint currentPeriod = (timeSinceStartInSec / (TIME_PERIOD_IN_SEC)).add(1);\n        return currentPeriod.mul(2);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public startGeneralSale;",
+      "uint public constant TIME_PERIOD_IN_SEC = 1 days;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=getCurrentEthCapPerAddress; operation=SafeMath减法保护; code=`uint timeSinceStartInSec = time.sub(startGeneralSale);`; reason=时间戳与销售开始时间的减法使用SafeMath的sub，库实现会在下溢时断言失败",
+        "scope=getCurrentEthCapPerAddress; operation=SafeMath加法保护; code=`uint currentPeriod = (timeSinceStartInSec / (TIME_PERIOD_IN_SEC)).add(1);`; reason=周期计算结果加1使用SafeMath的add，库实现会验证加法结果未回绕",
+        "scope=getCurrentEthCapPerAddress; operation=SafeMath乘法保护; code=`return currentPeriod.mul(2);`; reason=返回金额上限相关的乘法使用SafeMath的mul，库实现会验证乘法结果未溢出"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

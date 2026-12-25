@@ -1,0 +1,26 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "getGasLimit",
+  "source_code": "function getGasLimit() internal constant returns (uint) {\n    uint gasLimit;\n    assembly {\n        gasLimit := gaslimit\n    }\n    return gasLimit;\n}",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "canDoLoop",
+        "code": "function canDoLoop(uint _costSansLoops, uint _loopCost, uint _numberOfLoops) public constant returns (bool) {\n    uint gasLimit = getGasLimit();\n    uint gasForLoops = gasLimit - _costSansLoops;\n    uint loopLimit = getLoopLimit(gasForLoops, _loopCost);\n    if(_numberOfLoops < loopLimit) return true;\n    return false;\n}"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

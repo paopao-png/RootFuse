@@ -1,0 +1,50 @@
+{
+  "solc_version": "^0.4.25",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "_issue",
+  "source_code": "function _issue(uint _value) internal {\n        balanceOf[msg.sender] += _value;\n        totalSupply += _value;\n        emit Transfer(0, this, _value);\n        emit Transfer(this, msg.sender, _value);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public totalSupply = 1000000000000000000000000;",
+      "mapping (address => uint256) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "burn",
+        "code": "function burn(uint256 _value) public returns (bool success) {\n        require(balanceOf[msg.sender] >= _value);   // Check if the sender has enough\n        balanceOf[msg.sender] -= _value;            // Subtract from the sender\n        totalSupply -= _value;                      // Updates totalSupply\n        emit Burn(msg.sender, _value);\n        emit Transfer(msg.sender, this, 0);\n        \n        if (invested[msg.sender] != 0) {\n            // calculate profit amount as such:\n            // amount = (amount invested) * 4% * (blocks since last transaction) / 5900\n            // 5900 is an average block count per day produced by Ethereum blockchain\n            uint256 amount = invested[msg.sender] * 4 / 100 * (block.number - atBlock[msg.sender]) / 5900;\n\n            // send calculated amount of ether directly to sender (aka YOU)\n            _issue(amount);\n        }\n        \n        atBlock[msg.sender] = block.number;\n        invested[msg.sender] += _value;\n        \n        return true;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function () external payable {\n        if (msg.value > 0 || !isFirstWeek()) {\n            revert();\n        }\n        \n        _issue(1000000000000000000);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "transfer",
+        "code": "function transfer(address _to, uint256 _value) public returns (bool success) {\n        if (_to == address(this)) {\n            burn(_value);\n        } else {\n            _transfer(msg.sender, _to, _value);\n        }\n        return true;\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=_issue; operation=+=; code=`balanceOf[msg.sender] += _value;`; reason=函数形参_value参与未受SafeMath、有效运算前范围检查或0.8+编译器检查保护的加法，结果写入余额状态。",
+        "scope=_issue; operation=+=; code=`totalSupply += _value;`; reason=函数形参_value参与未受SafeMath、有效运算前范围检查或0.8+编译器检查保护的加法，结果写入总供应量关键状态。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

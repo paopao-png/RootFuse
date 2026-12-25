@@ -1,0 +1,45 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "updatePlayersCoinByOut",
+  "source_code": "function updatePlayersCoinByOut(address player) external returns (bool){\n    lastJadeSaveTime[player] = block.timestamp;\n    jadeBalance[player] = jadeBalance[player].add(66666666);\n    return true;\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) public jadeBalance;",
+      "mapping(address => uint256) public lastJadeSaveTime;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=updatePlayersCoinByOut; operation=SafeMath加法保护; code=`jadeBalance[player] = jadeBalance[player].add(66666666);`; reason=对余额状态写入前的唯一加法通过SafeMath风格的add调用完成，覆盖该加法的溢出风险。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,47 @@
+{
+  "solc_version": "^0.4.21",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transferFrom",
+  "source_code": "function transferFrom(address from, address to, uint256 value)\n\t\t\tpublic\n\t\t\treturns (bool success)\n\t\t{\n\t\t\trequire(value <= balanceOf[from]);\n\t\t\trequire(value <= allowance[from][msg.sender]);\n\t\t\tbalanceOf[from] -= value;\n\t\t\tbalanceOf[to] += value;\n\t\t\tallowance[from][msg.sender] -= value;\n\t\t\temit Transfer(from, to, value);\n\t\t\treturn true;\n\t\t}",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public balanceOf;",
+      "mapping(address => mapping(address => uint256)) public allowance;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=加法复合赋值; code=`balanceOf[to] += value;`; reason=函数参数 value 直接参与未受 SafeMath、有效运算前范围检查或已确认编译器默认检查保护的加法，结果写入可增长的余额状态 balanceOf[to]"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=减法前范围检查; code=`require(value <= balanceOf[from]);`; reason=该检查在减法前约束同一余额被减数 balanceOf[from] 与同一减数 value",
+        "scope=transferFrom; operation=受保护减法; code=`balanceOf[from] -= value;`; reason=前置检查证明本次从 balanceOf[from] 减去 value 不会下溢",
+        "scope=transferFrom; operation=减法前范围检查; code=`require(value <= allowance[from][msg.sender]);`; reason=该检查在减法前约束同一授权额度被减数 allowance[from][msg.sender] 与同一减数 value",
+        "scope=transferFrom; operation=受保护减法; code=`allowance[from][msg.sender] -= value;`; reason=前置检查证明本次从 allowance[from][msg.sender] 减去 value 不会下溢"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

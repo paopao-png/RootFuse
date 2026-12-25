@@ -1,0 +1,65 @@
+{
+  "solc_version": "^0.5.2",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "sub",
+  "source_code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n        return c;\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "willAmountClearAuction",
+        "code": "function willAmountClearAuction(\n        address sellToken,\n        address buyToken,\n        uint auctionIndex,\n        uint amount\n    )\n        public\n        view\n        returns (bool)\n    {\n        uint buyVolume = dx.buyVolumes(sellToken, buyToken);\n\n        // Overbuy is when a part of a buy order clears an auction\n        // In that case we only process the part before the overbuy\n        // To calculate overbuy, we first get current price\n        uint sellVolume = dx.sellVolumesCurrent(sellToken, buyToken);\n\n        uint num;\n        uint den;\n        (num, den) = dx.getCurrentAuctionPrice(sellToken, buyToken, auctionIndex);\n        // 10^30 * 10^37 = 10^67\n        uint outstandingVolume = atleastZero(int(div(mul(sellVolume, num), sub(den, buyVolume))));\n        return amount >= outstandingVolume;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "calculateMissingTokenForAuctionStart",
+        "code": "function calculateMissingTokenForAuctionStart(\n        address sellToken,\n        address buyToken\n    )\n        public\n        view\n        returns (uint)\n    {\n        uint currentAuctionSellVolume = dx.sellVolumesCurrent(sellToken, buyToken);\n        uint thresholdTokenWei = thresholdNewAuctionToken(sellToken);\n\n        if (thresholdTokenWei > currentAuctionSellVolume) {\n            return sub(thresholdTokenWei, currentAuctionSellVolume);\n        }\n\n        return 0;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "addFee",
+        "code": "function addFee(\n        uint amount\n    )\n        public\n        view\n        returns (uint)\n    {\n        uint num;\n        uint den;\n        (num, den) = dx.getFeeRatio(msg.sender);\n\n        // amount / (1 - num / den)\n        return div(\n            mul(amount, den),\n            sub(den, num)\n        );\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "buyInAuction",
+        "code": "function buyInAuction(\n        address sellToken,\n        address buyToken\n    )\n        internal\n        returns (bool bought)\n    {\n        require(\n            getAuctionState(sellToken, buyToken) == AuctionState.AUCTION_IN_PROGRESS,\n            \"No auction in progress\"\n        );\n\n        uint auctionIndex = dx.getAuctionIndex(sellToken, buyToken);\n        uint buyTokenAmount = calculateAuctionBuyTokens(\n            sellToken,\n            buyToken,\n            auctionIndex,\n            address(this)\n        );\n\n        if (buyTokenAmount == 0) {\n            return false;\n        }\n\n        bool willClearAuction = willAmountClearAuction(\n            sellToken,\n            buyToken,\n            auctionIndex,\n            buyTokenAmount\n        );\n        if (!willClearAuction) {\n            buyTokenAmount = addFee(buyTokenAmount);\n        }\n\n        require(\n            dx.balances(buyToken, address(this)) >= buyTokenAmount,\n            \"Not enough buy token to buy required amount\"\n        );\n\n        dx.postBuyOrder(sellToken, buyToken, auctionIndex, buyTokenAmount);\n        emit BoughtInAuction(\n            sellToken,\n            buyToken,\n            auctionIndex,\n            buyTokenAmount,\n            willClearAuction\n        );\n        return true;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "getAuctionState",
+        "code": "function getAuctionState(\n        address sellToken,\n        address buyToken\n    )\n        public\n        view\n        returns (AuctionState)\n    {\n\n        // Unfunded auctions have an auctionStart time equal to a constant (1)\n        uint auctionStart = dx.getAuctionStart(sellToken, buyToken);\n        if (auctionStart == DX_AUCTION_START_WAITING_FOR_FUNDING) {\n            // Other side might also be not fully funded, but we're primarily\n            // interested in this direction.\n            if (calculateMissingTokenForAuctionStart(sellToken, buyToken) > 0) {\n                return AuctionState.WAITING_FOR_FUNDING;\n            } else {\n                return AuctionState.WAITING_FOR_OPP_FUNDING;\n            }\n        }\n\n        // DutchExchange logic uses auction start time.\n        /* solhint-disable-next-line not-rely-on-time */\n        if (auctionStart > now) {\n            // After 24 hours have passed since last auction closed,\n            // DutchExchange will trigger a new auction even if only the\n            // opposite side is funded.\n            // In these cases we want this side to be funded as well.\n            if (calculateMissingTokenForAuctionStart(sellToken, buyToken) > 0) {\n                return AuctionState.WAITING_FOR_FUNDING;\n            } else {\n                return AuctionState.WAITING_FOR_SCHEDULED_AUCTION;\n            }\n        }\n\n        // If over 24 hours have passed, the auction is no longer viable and\n        // should be closed.\n        /* solhint-disable-next-line not-rely-on-time */\n        if (now - auctionStart > 24 hours) {\n            return AuctionState.AUCTION_EXPIRED;\n        }\n\n        uint auctionIndex = dx.getAuctionIndex(sellToken, buyToken);\n        uint closingPriceDen;\n        (, closingPriceDen) = dx.closingPrices(sellToken, buyToken, auctionIndex);\n        if (closingPriceDen == 0) {\n            return AuctionState.AUCTION_IN_PROGRESS;\n        }\n\n        return AuctionState.WAITING_FOR_OPP_TO_FINISH;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fundAuctionDirection",
+        "code": "function fundAuctionDirection(\n        address sellToken,\n        address buyToken\n    )\n        internal\n        returns (bool)\n    {\n        uint missingTokens = calculateMissingTokenForAuctionStart(\n            sellToken,\n            buyToken\n        );\n        uint missingTokensWithFee = addFee(missingTokens);\n        if (missingTokensWithFee == 0) return false;\n\n        uint balance = dx.balances(sellToken, address(this));\n        require(\n            balance >= missingTokensWithFee,\n            \"Not enough tokens to fund auction direction\"\n        );\n\n        uint auctionIndex = dx.getAuctionIndex(sellToken, buyToken);\n        dx.postSellOrder(sellToken, buyToken, auctionIndex, missingTokensWithFee);\n        lastParticipatedAuction[sellToken][buyToken] = auctionIndex;\n\n        emit AuctionDirectionFunded(\n            sellToken,\n            buyToken,\n            auctionIndex,\n            missingTokens,\n            missingTokensWithFee\n        );\n        return true;\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=sub; operation=运算前范围检查; code=`require(b <= a);`; reason=该检查在减法前约束同一减数b不大于被减数a，可防止下溢",
+        "scope=sub; operation=受保护减法; code=`uint256 c = a - b;`; reason=该减法使用与前置检查相同的操作数，且两者之间未改变a或b"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

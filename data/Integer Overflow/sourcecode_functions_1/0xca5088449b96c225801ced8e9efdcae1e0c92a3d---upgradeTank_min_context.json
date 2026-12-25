@@ -1,0 +1,53 @@
+{
+  "solc_version": "^0.4.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "upgradeTank",
+  "source_code": "function upgradeTank (uint32 _tankID, uint8 _upgradeChoice) public payable {\n        require (_tankID > 0 && _tankID < newIdTank);\n        require (tanks[_tankID].owner == msg.sender);\n        require (_upgradeChoice >= 0 && _upgradeChoice < 4);\n        require (tanks[_tankID].upgrades[_upgradeChoice] < 5);\n        require (msg.value >= upgradePrice);\n        tanks[_tankID].upgrades[_upgradeChoice]++;\n        balances[msg.sender] += msg.value-upgradePrice;\n        balances[UpgradeMaster] += upgradePrice;\n        EventUpgradeTank (msg.sender, _tankID, _upgradeChoice);\n        return;\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public UpgradeMaster;",
+      "uint32 public newIdTank = 1;",
+      "mapping (uint32 => TankEntity) tanks;",
+      "mapping (address => uint) balances;",
+      "uint256 public constant upgradePrice = 50000000000000000;"
+    ],
+    "structs": [
+      "struct TankEntity {\n        uint32 productID;\n        uint8[4] upgrades;\n        address owner; // The address of the owner of this tank\n        address earner; // The address of the earner of this tank who get paid\n        bool selling; // Is this tank on the auction now?\n        uint256 auctionEntity; // If it's on the auction,\n        uint256 earned; // Total funds earned with this tank\n        uint32 exp; // Tank's experience\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=upgradeTank; operation=加法复合赋值; code=`balances[msg.sender] += msg.value-upgradePrice;`; reason=可增长的余额状态与用户提供的 msg.value 经减法得到的金额参与未受完整保护的加法，并写入余额这一关键状态",
+        "scope=upgradeTank; operation=加法复合赋值; code=`balances[UpgradeMaster] += upgradePrice;`; reason=可增长的余额状态参与未受完整保护的加法，并写入余额这一关键状态"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=upgradeTank; operation=减法前置范围检查; code=`require (msg.value >= upgradePrice);`; reason=该检查保证被减数 msg.value 不小于减数 upgradePrice",
+        "scope=upgradeTank; operation=受保护的减法; code=`balances[msg.sender] += msg.value-upgradePrice;`; reason=此前对相同操作数的检查可防止其中的 msg.value-upgradePrice 发生下溢，且二者之间未改变相关操作数",
+        "scope=upgradeTank; operation=自增前置范围检查; code=`require (tanks[_tankID].upgrades[_upgradeChoice] < 5);`; reason=该检查将 uint8 数组元素限制在小于 5 的范围，足以保证后续自增不会溢出",
+        "scope=upgradeTank; operation=受保护的自增; code=`tanks[_tankID].upgrades[_upgradeChoice]++;`; reason=此前检查约束了同一数组元素，且检查与自增之间未改变该元素"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

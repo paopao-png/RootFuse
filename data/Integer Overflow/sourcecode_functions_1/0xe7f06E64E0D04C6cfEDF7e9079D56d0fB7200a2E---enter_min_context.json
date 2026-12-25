@@ -1,0 +1,59 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "enter",
+  "source_code": "function enter() {\n    if (msg.value > 2 ether) {\n    uint Amount=msg.value;\n    Total_Investors=depositors.length+1;\n    depositors.length += 1;\n    depositors[depositors.length-1].EtherAddress = msg.sender;\n    depositors[depositors.length-1].Amount = Amount;\n    Balance += Amount;\n    Total_Deposited+=Amount;\n    uint payment;\n    uint index=0;\n    while (Balance > (depositors[index].Amount * Multiplier) && index<Total_Investors)\n     {\n\tif(depositors[index].Amount!=0)\n\t{\n      payment = depositors[index].Amount *Multiplier;\n      depositors[index].EtherAddress.send(payment);\n      Balance -= depositors[index].Amount *Multiplier;\n      Total_Paid_Out += depositors[index].Amount *Multiplier;\n\tdepositors[index].Amount=0;\n\t}\n\tindex++;\n      }\n  }\n}",
+  "min_context": {
+    "state_variables": [
+      "InvestorArray[] public depositors;",
+      "uint public Total_Investors=0;",
+      "uint public Balance = 0;",
+      "uint public Total_Deposited=0;",
+      "uint public Total_Paid_Out=0;",
+      "uint public Multiplier=10;"
+    ],
+    "structs": [
+      "struct InvestorArray { address EtherAddress; uint Amount; }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() { enter(); }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=加法与关键状态写入; code=`Total_Investors=depositors.length+1;`; reason=可增长的数组长度参与未保护加法，结果写入投资者总数状态变量",
+        "scope=enter; operation=复合加法与状态长度写入; code=`depositors.length += 1;`; reason=数组长度进行未保护的复合加法并写回状态，长度可随外部调用持续增长",
+        "scope=enter; operation=复合加法与余额写入; code=`Balance += Amount;`; reason=由msg.value取得的外部输入Amount参与未保护加法，结果写入余额状态变量",
+        "scope=enter; operation=复合加法与累计金额写入; code=`Total_Deposited+=Amount;`; reason=由msg.value取得的外部输入Amount参与未保护加法，结果写入累计存款金额状态变量",
+        "scope=enter; operation=乘法与支付金额; code=`payment = depositors[index].Amount *Multiplier;`; reason=可增长投资者记录中的金额参与未保护乘法，结果作为payment并用于后续支付",
+        "scope=enter; operation=乘法后复合减法与余额写入; code=`Balance -= depositors[index].Amount *Multiplier;`; reason=可增长投资者记录金额与Multiplier的未保护乘法结果参与余额扣减并写回关键余额状态",
+        "scope=enter; operation=乘法后复合加法与累计支付写入; code=`Total_Paid_Out += depositors[index].Amount *Multiplier;`; reason=可增长投资者记录金额与Multiplier的未保护乘法结果参与累计支付金额状态写入"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=while比较条件中的原始乘法; code=`while (Balance > (depositors[index].Amount * Multiplier) && index<Total_Investors)`; reason=未保护乘法直接出现在while比较条件中，乘法结果若回绕会影响循环边界判断"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

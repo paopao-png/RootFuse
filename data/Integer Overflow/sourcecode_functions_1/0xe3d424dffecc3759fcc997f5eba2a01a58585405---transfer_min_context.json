@@ -1,0 +1,46 @@
+{
+  "solc_version": "^0.4.11",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _recipient, uint256 _value) onlyPayloadSize(2*32) public {\n\t\trequire(balances[msg.sender] >= _value && _value > 0);\n\t    balances[msg.sender] -= _value;\n\t    balances[_recipient] += _value;\n\t    Transfer(msg.sender, _recipient, _value);\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyPayloadSize(uint size) {\n\t\tassert(msg.data.length == size + 4);\n\t\t_;\n\t}"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=+=; code=`balances[_recipient] += _value;`; reason=外部参数_value与可增长的balances余额进行未受保护的加法，并将结果写入收款人的关键余额状态；^0.4.11不保证Solidity 0.8+默认检查。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=前置范围检查; code=`require(balances[msg.sender] >= _value && _value > 0);`; reason=该检查在减法前约束同一余额balances[msg.sender]不小于同一减数_value。",
+        "scope=transfer; operation=-=; code=`balances[msg.sender] -= _value;`; reason=该减法使用的操作数未在前置检查后改变，前置范围检查足以防止该次下溢。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

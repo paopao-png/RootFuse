@@ -1,0 +1,51 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "burn",
+  "source_code": "function burn(uint256 _value) validAddress public returns (bool success) {\n        require (balanceOf[msg.sender] >= _value);\n        require (_value > 0);\n        balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n        totalSupply = totalSupply.sub(_value);\n        emit Burn(msg.sender, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public balanceOf;",
+      "uint256 public totalSupply = 0;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier validAddress {\n        assert(0x0 != msg.sender);\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=complete_safemath; code=`balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);`; reason=余额减法通过 SafeMath 风格的 sub 完整执行，库实现会验证减数不大于被减数",
+        "scope=burn; operation=complete_safemath; code=`totalSupply = totalSupply.sub(_value);`; reason=供应量减法通过 SafeMath 风格的 sub 完整执行，库实现会验证减数不大于被减数",
+        "scope=burn; operation=valid_precondition_range_check; code=`require (balanceOf[msg.sender] >= _value);`; reason=该前置条件约束了后续同一余额被减数与减数的范围",
+        "scope=burn; operation=valid_precondition_range_check; code=`balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);`; reason=该余额减法使用与前置条件相同的余额和 _value，且两者之间没有改变相关操作数的语句"
+      ],
+      "subtypes": [
+        "complete_safemath",
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,51 @@
+{
+  "solc_version": ">=0.4.22 <0.6.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _to, uint256 _value) public returns (bool success) {\n        require(_to != address(0x0), \"_to == 0\");\n        require(balances[msg.sender] >= _value, \"not enough to pay\");\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 x, uint256 y) internal pure returns(uint256) {\n        assert(x >= y);\n        uint256 z = x - y;\n        return z;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 x, uint256 y) internal pure returns(uint256) {\n        uint256 z = x + y;\n        assert((z >= x) && (z >= y));\n        return z;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=SafeMath减法保护; code=`balances[msg.sender] = balances[msg.sender].sub(_value);`; reason=余额扣减通过SafeMath风格的sub完成，库实现先断言被减数不小于减数，覆盖该减法的下溢风险",
+        "scope=transfer; operation=SafeMath加法保护; code=`balances[_to] = balances[_to].add(_value);`; reason=接收方余额增加通过SafeMath风格的add完成，库实现对加法结果进行断言，覆盖该加法的溢出风险"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

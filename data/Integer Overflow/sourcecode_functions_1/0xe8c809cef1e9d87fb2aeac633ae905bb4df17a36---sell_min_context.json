@@ -1,0 +1,41 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "sell",
+  "source_code": "function sell(uint quantity, uint minSaleReturn) public {\n        uint amountInWei = formulaContract.calculateSaleReturn(\n            (tokenContract.totalSupply()- uncirculatedSupplyCount) - tokenContract.balanceOf(this),\n             address(this).balance + virtualReserveBalance,\n             weight,\n             quantity\n        );\n        amountInWei = (amountInWei - ((amountInWei * fee) / 1000000));\n        require (enabled);\n        require (amountInWei >= minSaleReturn);\n        require (amountInWei <= address(this).balance);\n        require (tokenContract.transferFrom(msg.sender, this, quantity));\n        collectedFees += (amountInWei * fee) / 1000000;\n        emit Sell(msg.sender, quantity, amountInWei);\n        msg.sender.transfer(amountInWei);\n    }",
+  "min_context": {
+    "state_variables": [
+      "bool public enabled = false;",
+      "ITradeableAsset public tokenContract;",
+      "IYeekFormula public formulaContract;",
+      "uint32 public weight;",
+      "uint32 public fee=5000;",
+      "uint256 public uncirculatedSupplyCount=0;",
+      "uint256 public collectedFees=0;",
+      "uint256 public virtualReserveBalance=0;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=sell; operation=未经保护的减法与乘法; code=`amountInWei = (amountInWei - ((amountInWei * fee) / 1000000));`; reason=amountInWei 来自 formulaContract 的调用返回值，且 fee 为状态变量；该原始算术在 ^0.4.18 下没有默认溢出检查，其结果随后作为转账金额使用",
+        "scope=sell; operation=未经保护的复合加法与乘法; code=`collectedFees += (amountInWei * fee) / 1000000;`; reason=amountInWei 与 fee 参与原始乘法，结果通过复合赋值写入可增长的 collectedFees 关键状态，且未见完整 SafeMath 或运算前范围检查",
+        "scope=sell; operation=未经保护的状态值减法; code=`(tokenContract.totalSupply()- uncirculatedSupplyCount) - tokenContract.balanceOf(this)`; reason=多个可变状态或外部合约调用返回值参与连续原始减法，该结果作为 formulaContract.calculateSaleReturn 的输入，调用返回的 amountInWei 后续经算术处理后用于转账金额"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

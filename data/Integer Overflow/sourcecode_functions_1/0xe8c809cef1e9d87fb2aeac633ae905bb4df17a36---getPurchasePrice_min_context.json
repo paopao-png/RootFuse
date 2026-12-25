@@ -1,0 +1,38 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "getPurchasePrice",
+  "source_code": "function getPurchasePrice(uint256 amountInWei) public view returns(uint) {\n        uint256 purchaseReturn = formulaContract.calculatePurchaseReturn(\n            (tokenContract.totalSupply() - uncirculatedSupplyCount) - tokenContract.balanceOf(this),\n            address(this).balance + virtualReserveBalance,\n            weight,\n            amountInWei\n        );\n        purchaseReturn = (purchaseReturn - ((purchaseReturn * fee) / 1000000));\n        if (purchaseReturn > tokenContract.balanceOf(this)){\n            return tokenContract.balanceOf(this);\n        }\n        return purchaseReturn;\n    }",
+  "min_context": {
+    "state_variables": [
+      "ITradeableAsset public tokenContract;",
+      "IYeekFormula public formulaContract;",
+      "uint32 public weight;",
+      "uint32 public fee=5000;",
+      "uint256 public uncirculatedSupplyCount=0;",
+      "uint256 public virtualReserveBalance=0;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=getPurchasePrice; operation=乘法与减法; code=`purchaseReturn = (purchaseReturn - ((purchaseReturn * fee) / 1000000));`; reason=purchaseReturn 来自外部 formulaContract 调用的返回值，随后参与未受保护的乘法和减法，计算结果最终通过 return purchaseReturn 作为购买返回金额返回。",
+        "scope=getPurchasePrice; operation=嵌套减法; code=`(tokenContract.totalSupply() - uncirculatedSupplyCount) - tokenContract.balanceOf(this)`; reason=外部 tokenContract 调用返回的供应量和余额与可增长状态 uncirculatedSupplyCount 参与未受保护的减法，该结果作为购买价格公式的输入。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

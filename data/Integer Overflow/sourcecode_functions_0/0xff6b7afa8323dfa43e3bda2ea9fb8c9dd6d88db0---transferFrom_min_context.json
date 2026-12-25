@@ -1,0 +1,43 @@
+{
+  "solc_version": "^0.4.16",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transferFrom",
+  "source_code": "function transferFrom(address _from, address _to, uint256 _value) public\n\treturns (bool success) {\n        require(_value <= allowance[_from][msg.sender]);\n        allowance[_from][msg.sender] -= _value;\n        _transfer(_from, _to, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public balanceOf;",
+      "mapping (address => mapping (address => uint256)) public allowance;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "_transfer",
+        "code": "function _transfer(address _from, address _to, uint _value) internal {\n\t\t//Fault-tolerant processing\n\t\trequire(_to != 0x0);\t\t\t\t\t\t//\n        require(balanceOf[_from] >= _value);\n        require(balanceOf[_to] + _value > balanceOf[_to]);\n\n        //Execute transaction\n\t\tuint previousBalances = balanceOf[_from] + balanceOf[_to];\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        Transfer(_from, _to, _value);\n\t\t\n\t\t//Verify transaction\n        assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=前置范围检查; code=`require(_value <= allowance[_from][msg.sender]);`; reason=该检查在减法之前约束同一 allowance 存储槽的减数 _value 不大于被减数",
+        "scope=transferFrom; operation=受保护减法; code=`allowance[_from][msg.sender] -= _value;`; reason=该减法使用与前置检查完全相同的被减数和减数，且两者之间不存在对相关操作数的修改或外部调用"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

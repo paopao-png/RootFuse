@@ -1,0 +1,57 @@
+{
+  "solc_version": "^0.4.11",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "mint",
+  "source_code": "function mint(address _owner, uint256 _amount) onlyOwner{\n            balanceOf[_owner] = _amount.add(balanceOf[_owner]).toUINT112();\n            mintCount =  _amount.add(mintCount).toUINT112();\n            _totalSupply = _totalSupply.add(_amount).toUINT112();\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public  _totalSupply;",
+      "uint256 public mintCount;",
+      "mapping (address => uint256) public balanceOf;",
+      "address public owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal constant returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "toUINT112",
+        "code": "function toUINT112(uint256 a) internal constant returns(uint112) {\n    assert(uint112(a) == a);\n    return uint112(a);\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=mint; operation=SafeMath加法及安全窄化转换; code=`balanceOf[_owner] = _amount.add(balanceOf[_owner]).toUINT112();`; reason=写入余额状态的加法使用SafeMath风格的add，随后toUINT112对窄化转换进行断言校验",
+        "scope=mint; operation=SafeMath加法及安全窄化转换; code=`mintCount =  _amount.add(mintCount).toUINT112();`; reason=写入铸造计数状态的加法使用SafeMath风格的add，随后toUINT112对窄化转换进行断言校验",
+        "scope=mint; operation=SafeMath加法及安全窄化转换; code=`_totalSupply = _totalSupply.add(_amount).toUINT112();`; reason=写入总供应量状态的加法使用SafeMath风格的add，随后toUINT112对窄化转换进行断言校验"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,54 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _to, uint256 _value, bytes _data) public returns (bool success) {\n        require(_value <= balances[msg.sender]);\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        msg.sender.call.value(_value)(_data);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=complete_safemath; code=`balances[msg.sender] = balances[msg.sender].sub(_value);`; reason=余额减法通过 SafeMath 风格的 sub 完整执行，库实现会在减法前断言减数不大于被减数",
+        "scope=transfer; operation=complete_safemath; code=`balances[_to] = balances[_to].add(_value);`; reason=余额加法通过 SafeMath 风格的 add 完整执行，库实现会验证加法结果未小于原被加数",
+        "scope=transfer; operation=valid_precondition_range_check; code=`require(_value <= balances[msg.sender]);`; reason=该前置检查以同一减数 _value 和同一被减数 balances[msg.sender] 约束后续余额减法，且两者之间相关操作数未改变",
+        "scope=transfer; operation=valid_precondition_range_check; code=`balances[msg.sender] = balances[msg.sender].sub(_value);`; reason=该余额减法受前述同操作数的范围检查控制，不会发生下溢"
+      ],
+      "subtypes": [
+        "complete_safemath",
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

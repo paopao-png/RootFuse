@@ -1,0 +1,36 @@
+{
+  "solc_version": "^0.4.17",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "redeemPackage",
+  "source_code": "function redeemPackage(uint256 index, address recipient, uint256 amount, bytes32[] merkleProof) public {\n        uint256 redeemedBlock = _redeemed[index / 256];\n        uint256 redeemedMask = (uint256(1) << uint256(index % 256));\n        require((redeemedBlock & redeemedMask) == 0);\n        _redeemed[index / 256] = redeemedBlock | redeemedMask;\n        bytes32 node = keccak256(index, recipient, amount);\n        uint256 path = index;\n        for (uint16 i = 0; i < merkleProof.length; i++) {\n            if ((path & 0x01) == 1) {\n                node = keccak256(merkleProof[i], node);\n            } else {\n                node = keccak256(node, merkleProof[i]);\n            }\n            path /= 2;\n        }\n        require(node == _rootHash);\n        _balances[recipient] += amount;\n        _totalSupply += amount;\n        Transfer(0, recipient, amount);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 _totalSupply;",
+      "bytes32 _rootHash;",
+      "mapping (address => uint256) _balances;",
+      "mapping (uint256 => uint256) _redeemed;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=redeemPackage; operation=加法复合赋值; code=`_balances[recipient] += amount;`; reason=外部函数参数 amount 参与未经 SafeMath、运算前范围检查或 Solidity 0.8+ 默认检查保护的加法，结果写入余额状态。",
+        "scope=redeemPackage; operation=加法复合赋值; code=`_totalSupply += amount;`; reason=外部函数参数 amount 参与未经 SafeMath、运算前范围检查或 Solidity 0.8+ 默认检查保护的加法，结果写入总供应量关键状态。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

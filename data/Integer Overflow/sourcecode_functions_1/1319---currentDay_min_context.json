@@ -1,0 +1,33 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "currentDay",
+  "source_code": "function currentDay() public view returns (uint) {\n    return (block.timestamp - startDate) / secondsPerDay;\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint public startDate = 20120;",
+      "uint secondsPerDay = 86400;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "medium",
+      "evidence": [
+        "scope=currentDay; operation=减法与除法; code=`return (block.timestamp - startDate) / secondsPerDay;`; reason=区块时间戳参与原始减法，结果再经除法后直接作为函数返回值；源码中未见 SafeMath 或针对 startDate 的有效减法前范围检查，且版本约束不能提供默认算术检查。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

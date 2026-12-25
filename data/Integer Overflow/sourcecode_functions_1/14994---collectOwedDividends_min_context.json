@@ -1,0 +1,35 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "collectOwedDividends",
+  "source_code": "function collectOwedDividends() public returns (uint amount) {\n        amount = creditedPoints[msg.sender] / 100;\n        creditedPoints[msg.sender] -= amount;\n        require(msg.sender.call.value(amount)());\n        dividendsCollected += amount;\n        return dividendsCollected;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) creditedPoints;",
+      "uint dividendsCollected;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=collectOwedDividends; operation=减法复合赋值; code=`creditedPoints[msg.sender] -= amount;`; reason=可增长的用户积分状态参与未经 SafeMath、运算前范围检查或编译器默认检查保护的减法，并写回用户积分余额状态",
+        "scope=collectOwedDividends; operation=加法复合赋值; code=`dividendsCollected += amount;`; reason=由用户积分状态计算得到的 amount 参与未经保护的加法，并写入累计分红这一关键状态",
+        "scope=collectOwedDividends; operation=转账金额; code=`require(msg.sender.call.value(amount)());`; reason=由用户积分状态计算得到的 amount 被用作低级调用的转账金额"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

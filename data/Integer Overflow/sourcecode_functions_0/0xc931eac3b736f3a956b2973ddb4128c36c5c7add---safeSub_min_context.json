@@ -1,0 +1,75 @@
+{
+  "solc_version": ">=0.4.10",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "safeSub",
+  "source_code": "function safeSub(uint a, uint b) internal returns (uint) {\n        require(b <= a);\n        return a - b;\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address _from, address _to, uint _value) onlyController returns (bool success) {\n\t\tif (balanceOf[_from] < _value) return false;\n\n\t\tbalanceOf[_from] = safeSub(balanceOf[_from], _value);\n\t\tbalanceOf[_to] = safeAdd(balanceOf[_to], _value);\n\t\treturn true;\n\t}"
+      },
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address _spender, address _from, address _to, uint _value) onlyController returns (bool success) {\n\t\tif (balanceOf[_from] < _value) return false;\n\n\t\tvar allowed = allowance[_from][_spender];\n\t\tif (allowed < _value) return false;\n\n\t\tbalanceOf[_to] = safeAdd(balanceOf[_to], _value);\n\t\tbalanceOf[_from] = safeSub(balanceOf[_from], _value);\n\t\tallowance[_from][_spender] = safeSub(allowed, _value);\n\t\treturn true;\n\t}"
+      },
+      {
+        "depth": 1,
+        "function_name": "decreaseApproval",
+        "code": "function decreaseApproval (address _owner, address _spender, uint _subtractedValue) onlyController returns (bool success) {\n\t\tuint oldValue = allowance[_owner][_spender];\n\t\tif (_subtractedValue > oldValue) {\n\t\t\tallowance[_owner][_spender] = 0;\n\t\t} else {\n\t\t\tallowance[_owner][_spender] = safeSub(oldValue, _subtractedValue);\n\t\t}\n\t\treturn true;\n\t}"
+      },
+      {
+        "depth": 1,
+        "function_name": "burn",
+        "code": "function burn(address _owner, uint _amount) onlyController {\n\t\tbalanceOf[_owner] = safeSub(balanceOf[_owner], _amount);\n\t\ttotalSupply = safeSub(totalSupply, _amount);\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "transfer",
+        "code": "function transfer(address _from, address _to, uint _value) onlyToken returns (bool success) {\n\t\treturn ledger.transfer(_from, _to, _value);\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address _spender, address _from, address _to, uint _value) onlyToken returns (bool success) {\n\t\treturn ledger.transferFrom(_spender, _from, _to, _value);\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "decreaseApproval",
+        "code": "function decreaseApproval (address _owner, address _spender, uint _subtractedValue) onlyToken returns (bool success) {\n\t\treturn ledger.decreaseApproval(_owner, _spender, _subtractedValue);\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "burn",
+        "code": "function burn(address _owner, uint _amount) onlyToken {\n\t\tledger.burn(_owner, _amount);\n\t}"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=safeSub; operation=减法前置范围检查; code=`require(b <= a);`; reason=该检查在减法前约束同一减数b不大于同一被减数a，可防止随后的无符号减法下溢",
+        "scope=safeSub; operation=受保护的减法; code=`return a - b;`; reason=该减法使用的操作数a和b已被此前前置检查直接约束，且两者之间没有改变操作数的代码"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

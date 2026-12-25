@@ -1,0 +1,33 @@
+{
+  "solc_version": "^0.4.1",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "fipsOwner",
+  "source_code": "function fipsOwner(bytes20 fips) constant returns (address owner) {\n        return ledger[fips];\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(bytes20 => address) ledger;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fipsTransfer",
+        "code": "function fipsTransfer(bytes20 fips, address new_owner) {\n        if (fipsOwner(fips) == msg.sender) {\n            ledger[fips] = new_owner;\n            FipsTransfer(fips, msg.sender, new_owner);\n        }\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fipsTransferMulti",
+        "code": "function fipsTransferMulti(bytes20[] fips, address new_owner) {\n        for (uint i = 0; i < fips.length; i++) {\n            fipsTransfer(fips[i], new_owner);\n        }\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

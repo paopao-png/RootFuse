@@ -1,0 +1,37 @@
+{
+  "solc_version": "^0.4.21",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "minusTourFreezingTime",
+  "source_code": "function minusTourFreezingTime(uint _unicornId, uint64 _time) onlyBreeding public {\n        require(unicorns[_unicornId].freezingTourEndTime > now);\n        unicorns[_unicornId].freezingTourEndTime -= _time;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(uint256 => Unicorn) public unicorns;",
+      "UnicornManagementInterface public unicornManagement;"
+    ],
+    "structs": [
+      "struct Unicorn {\n        bytes gene;\n        uint64 birthTime;\n        uint64 freezingEndTime;\n        uint64 freezingTourEndTime;\n        string name;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyBreeding() {\n        require(msg.sender == unicornManagement.unicornBreedingAddress());\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=minusTourFreezingTime; operation=减法复合赋值; code=`unicorns[_unicornId].freezingTourEndTime -= _time;`; reason=外部参数 _time 用于对可增长的冻结时间状态执行未受保护的减法并写回关键状态；前置检查仅约束 freezingTourEndTime 与 now 的关系，未约束 _time 不大于该状态值，Solidity ^0.4.21 也不提供默认算术检查"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

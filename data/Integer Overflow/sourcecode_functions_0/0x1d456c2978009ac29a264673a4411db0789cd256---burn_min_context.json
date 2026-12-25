@@ -1,0 +1,56 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "burn",
+  "source_code": "function burn(uint256 _value) public onlyOwner {\n    require(_value <= balances[msg.sender]);\n    uint256 tokensToBurn = SafeMath.mul(_value,1000000000000000000);\n    address burner = msg.sender;\n    balances[burner] = balances[burner].sub(tokensToBurn);\n    totalSupply_ = totalSupply_.sub(tokensToBurn);\n    Burn(burner, tokensToBurn);\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) balances;",
+      "uint256 totalSupply_;",
+      "address public owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner() {\n    require(msg.sender == owner);\n    _;\n  }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=complete_safemath; code=`uint256 tokensToBurn = SafeMath.mul(_value,1000000000000000000);`; reason=外部参数_value参与的乘法完整使用SafeMath.mul，乘法溢出会被库检查阻止",
+        "scope=burn; operation=complete_safemath; code=`balances[burner] = balances[burner].sub(tokensToBurn);`; reason=余额这一关键状态的减法完整使用SafeMath.sub，减法下溢会被库检查阻止",
+        "scope=burn; operation=complete_safemath; code=`totalSupply_ = totalSupply_.sub(tokensToBurn);`; reason=总供应量这一关键状态的减法完整使用SafeMath.sub，减法下溢会被库检查阻止"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

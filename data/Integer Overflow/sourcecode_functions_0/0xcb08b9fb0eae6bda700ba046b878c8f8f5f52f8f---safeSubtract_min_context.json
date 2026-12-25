@@ -1,0 +1,40 @@
+{
+  "solc_version": "^0.4.10",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "safeSubtract",
+  "source_code": "function safeSubtract(uint256 x, uint256 y) internal returns(uint256) {\n        assert(x >= y);\n        uint256 z = x - y;\n        return z;\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transferFrom",
+        "code": "function transferFrom(address _from, address _to, uint256 _value) on returns (bool success) {\n        if (balances[_from] >= _value && allowed[_from][msg.sender] >= _value && _value > 0) {\n            balances[_to] = safeAdd(balances[_to],_value);\n            balances[_from] = safeSubtract(balances[_from],_value);\n            allowed[_from][msg.sender] = safeSubtract(allowed[_from][msg.sender],_value);\n            Transfer(_from, _to, _value);\n            return true;\n        } else {\n            return false;\n        }\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=safeSubtract; operation=valid_precondition_range_check; code=`assert(x >= y);`; reason=该前置断言约束了减法的同一被减数x与减数y，保证x不少于y",
+        "scope=safeSubtract; operation=valid_precondition_range_check; code=`uint256 z = x - y;`; reason=该减法在前置断言之后执行，相关操作数未改变，因此可避免无符号下溢"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

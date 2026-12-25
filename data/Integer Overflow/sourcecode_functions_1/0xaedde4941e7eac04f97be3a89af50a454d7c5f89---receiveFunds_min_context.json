@@ -1,0 +1,57 @@
+{
+  "solc_version": "^0.4.6",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "receiveFunds",
+  "source_code": "function receiveFunds() private notTooSmallAmountOnly {\n      if (total_received_amount + msg.value > MAX_TOTAL_AMOUNT_TO_RECEIVE) {\n          var change_to_return = total_received_amount + msg.value - MAX_TOTAL_AMOUNT_TO_RECEIVE;\n          if (!msg.sender.send(change_to_return)) throw;\n          var acceptable_remainder = MAX_TOTAL_AMOUNT_TO_RECEIVE - total_received_amount;\n          balances[msg.sender] += acceptable_remainder;\n          total_received_amount += acceptable_remainder;\n      } else {\n          balances[msg.sender] += msg.value;\n          total_received_amount += msg.value;\n      }\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public total_received_amount;",
+      "mapping (address => uint) public balances;",
+      "uint private constant MAX_TOTAL_AMOUNT_TO_RECEIVE = MAX_TOTAL_AMOUNT_TO_RECEIVE_ETH * 1 ether;",
+      "uint private constant MIN_ACCEPTED_AMOUNT = MIN_ACCEPTED_AMOUNT_FINNEY * 1 finney;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier notTooSmallAmountOnly(){\t\n        if (msg.value < MIN_ACCEPTED_AMOUNT) throw;\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function ()\n    payable\n    noReentrancy\n    {\n        State state = currentState();\n        if (state == State.PRESALE_RUNNING) {\n            receiveFunds();\n        } else if (state == State.REFUND_RUNNING) {\n            // any entring call in Refund Phase will cause full refund\n            sendRefund();\n        } else {\n            throw;\n        }\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=receiveFunds; operation=加法与减法; code=`var change_to_return = total_received_amount + msg.value - MAX_TOTAL_AMOUNT_TO_RECEIVE;`; reason=可增长状态 total_received_amount 与外部输入 msg.value 参与未保护的原始加减法，计算结果随后用于退款金额",
+        "scope=receiveFunds; operation=转账金额; code=`if (!msg.sender.send(change_to_return)) throw;`; reason=change_to_return 来自未保护的状态与外部输入算术，并被用作向调用者转账的金额",
+        "scope=receiveFunds; operation=减法; code=`var acceptable_remainder = MAX_TOTAL_AMOUNT_TO_RECEIVE - total_received_amount;`; reason=可增长状态 total_received_amount 参与未保护的减法，结果流向余额和累计接收额等关键状态写入",
+        "scope=receiveFunds; operation=复合加法赋值; code=`balances[msg.sender] += acceptable_remainder;`; reason=未保护的复合加法将由算术得到的 acceptable_remainder 写入用户余额这一关键状态",
+        "scope=receiveFunds; operation=复合加法赋值; code=`total_received_amount += acceptable_remainder;`; reason=未保护的复合加法将算术结果写入累计接收金额这一关键状态",
+        "scope=receiveFunds; operation=复合加法赋值; code=`balances[msg.sender] += msg.value;`; reason=外部输入 msg.value 经未保护的复合加法直接写入用户余额这一关键状态",
+        "scope=receiveFunds; operation=复合加法赋值; code=`total_received_amount += msg.value;`; reason=外部输入 msg.value 经未保护的复合加法直接写入累计接收金额这一关键状态"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=receiveFunds; operation=边界比较中的加法; code=`if (total_received_amount + msg.value > MAX_TOTAL_AMOUNT_TO_RECEIVE) {`; reason=可增长状态 total_received_amount 与外部输入 msg.value 的原始加法直接出现在 if 比较条件中；该加法可先发生回绕，从而影响上限边界判断"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

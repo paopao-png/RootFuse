@@ -1,0 +1,51 @@
+{
+  "solc_version": "^0.4.19",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "burn",
+  "source_code": "function burn(uint256 _value) onlyOwner public {\n        require(_value <= balances[msg.sender]);\n        address burner = msg.sender;\n        balances[burner] = balances[burner].sub(_value);\n        totalSupply = totalSupply.sub(_value);\n        totalDistributed = totalDistributed.sub(_value);\n        Burn(burner, _value);\n    }",
+  "min_context": {
+    "state_variables": [
+      "address owner = msg.sender;",
+      "mapping (address => uint256) balances;",
+      "uint256 public totalSupply = 30000000000e8;",
+      "uint256 public totalDistributed = 0;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=complete_safemath; code=`balances[burner] = balances[burner].sub(_value);`; reason=余额减法通过 SafeMath 风格的 sub 完整执行，避免该减法下溢",
+        "scope=burn; operation=complete_safemath; code=`totalSupply = totalSupply.sub(_value);`; reason=供应量减法通过 SafeMath 风格的 sub 完整执行，避免该减法下溢",
+        "scope=burn; operation=complete_safemath; code=`totalDistributed = totalDistributed.sub(_value);`; reason=累计分发量减法通过 SafeMath 风格的 sub 完整执行，避免该减法下溢"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

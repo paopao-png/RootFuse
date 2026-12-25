@@ -1,0 +1,41 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "buy",
+  "source_code": "function buy(uint minPurchaseReturn) public payable {\n        uint amount = formulaContract.calculatePurchaseReturn(\n            (tokenContract.totalSupply() - uncirculatedSupplyCount) - tokenContract.balanceOf(this),\n            (address(this).balance + virtualReserveBalance) - msg.value,\n            weight,\n            msg.value);\n        amount = (amount - ((amount * fee) / 1000000));\n        require (enabled);\n        require (amount >= minPurchaseReturn);\n        require (tokenContract.balanceOf(this) >= amount);\n        collectedFees += (msg.value * fee) / 1000000;\n        emit Buy(msg.sender, msg.value, amount);\n        tokenContract.transfer(msg.sender, amount);\n    }",
+  "min_context": {
+    "state_variables": [
+      "bool public enabled = false;",
+      "ITradeableAsset public tokenContract;",
+      "IYeekFormula public formulaContract;",
+      "uint32 public weight;",
+      "uint32 public fee=5000;",
+      "uint256 public uncirculatedSupplyCount=0;",
+      "uint256 public collectedFees=0;",
+      "uint256 public virtualReserveBalance=0;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=buy; operation=减法与乘法; code=`amount = (amount - ((amount * fee) / 1000000));`; reason=外部公式调用返回的amount参与未保护的乘法和减法，结果重新赋给amount并作为后续token转账数量使用",
+        "scope=buy; operation=复合赋值与乘法; code=`collectedFees += (msg.value * fee) / 1000000;`; reason=外部支付输入msg.value参与未保护的乘法，结果通过复合赋值写入累计手续费这一关键金额状态",
+        "scope=buy; operation=加法与减法; code=`(address(this).balance + virtualReserveBalance) - msg.value`; reason=合约余额、状态储备金和外部支付输入参与未保护算术，并作为外部公式调用的储备参数影响返回的购买数量"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

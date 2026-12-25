@@ -1,0 +1,1 @@
+The get function is a read-only constant accessor that returns the current value of the state variable storedData as retVal. It takes no input, performs no arithmetic, external calls, transfers, or authorization-dependent logic, and does not modify contract state. Its behavior and returned value depend solely on the previously stored value of storedData.

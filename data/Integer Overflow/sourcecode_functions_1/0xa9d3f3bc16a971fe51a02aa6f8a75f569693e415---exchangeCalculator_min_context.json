@@ -1,0 +1,77 @@
+{
+  "solc_version": "^0.4.23",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "exchangeCalculator",
+  "source_code": "function exchangeCalculator(uint salePosition, uint _paymentReminder, uint _processedTokenCount)\n    internal view returns (uint paymentReminder, uint processedTokenCount, bool soldOut)\n    {\n        uint threshold = getTreshold(salePosition);\n        ExchangeRate memory currentExchangeRate = getExchangeRate(threshold);\n        uint availablePortions = (threshold - salePosition) / currentExchangeRate.tokens;\n        if (availablePortions == 0) {\n            if (threshold == THRESHOLD4) {\n                return (_paymentReminder, _processedTokenCount, true);\n            }\n            return exchangeCalculator(threshold, _paymentReminder, _processedTokenCount);\n        }\n        uint requestedPortions = _paymentReminder / currentExchangeRate.price;\n        uint portions = requestedPortions > availablePortions ? availablePortions : requestedPortions;\n        uint newProcessedTokenCount = _processedTokenCount + portions * currentExchangeRate.tokens;\n        uint newPaymentReminder = _paymentReminder - portions * currentExchangeRate.price;\n        uint newSalePosition = salePosition + newProcessedTokenCount;\n        if (newPaymentReminder < currentExchangeRate.price) {\n            return (newPaymentReminder, newProcessedTokenCount, false);\n        }\n        return exchangeCalculator(newSalePosition, newPaymentReminder, newProcessedTokenCount);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public constant THRESHOLD1 = 270000000e18;",
+      "uint public constant THRESHOLD2 = 350000000e18;",
+      "uint public constant THRESHOLD3 = 490000000e18;",
+      "uint public constant THRESHOLD4 = 510000000e18;",
+      "ExchangeRate[4] public exchangeRates;"
+    ],
+    "structs": [
+      "struct ExchangeRate {\n        uint tokens;\n        uint price;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "getTreshold",
+        "code": "function getTreshold(uint salePosition) internal pure returns (uint) {\n        if (salePosition < THRESHOLD1) {\n            return THRESHOLD1;\n        }\n        if (salePosition < THRESHOLD2) {\n            return THRESHOLD2;\n        }\n        if (salePosition < THRESHOLD3) {\n            return THRESHOLD3;\n        }\n        if (salePosition < THRESHOLD4) {\n            return THRESHOLD4;\n        }\n\n        assert(false);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "getExchangeRate",
+        "code": "function getExchangeRate(uint threshold) internal view returns (ExchangeRate) {\n        uint8 idx = exchangeRateIdx(threshold);\n\n        ExchangeRate storage rate = exchangeRates[idx];\n\n        require(rate.tokens > 0 && rate.price > 0, \"Exchange rate not set\");\n\n        return rate;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "exchangeRateIdx",
+        "code": "function exchangeRateIdx(uint threshold) internal pure returns (uint8) {\n        if (threshold == THRESHOLD1) {\n            return 0;\n        }\n        if (threshold == THRESHOLD2) {\n            return 1;\n        }\n        if (threshold == THRESHOLD3) {\n            return 2;\n        }\n        if (threshold == THRESHOLD4) {\n            return 3;\n        }\n\n        assert(false);\n    }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "processPayment",
+        "code": "function processPayment(address participant, uint payment, bytes32 externalPaymentChecksum) internal {\n        require(payment >= minSale, \"Payment must be greather or equal to sale minimum\");\n        require(bannedParticipants[participant] == false, \"Participant is banned\");\n\n        uint paymentReminder;\n        uint processedTokenCount;\n        bool soldOut;\n\n        (paymentReminder, processedTokenCount, soldOut) = exchangeCalculator(tokensSold, payment, 0);\n\n        // how much was actually spent from this payment\n        uint spent = payment - paymentReminder;\n        bool directPayment = externalPaymentChecksum == \"\";\n\n        if (participants[participant].identified == false) {\n            // how much participant has spent in crowdsale so far\n            uint spendings = participants[participant].processedDirectWeiAmount\n                .add(participants[participant].processedExternalWeiAmount).add(spent);\n\n            bool hasSuspendedPayments = participants[participant].suspendedDirectWeiAmount > 0 || participants[participant].suspendedExternalWeiAmount > 0;\n\n            // due to fluctuations of unidentified payment limit, it might not be reached\n            // suspend current payment if participant currently has suspended payments or limit reached\n            if (hasSuspendedPayments || spendings > unidentifiedSaleLimit) {\n                require(revertSuspendedPayment == false, \"Participant does not comply with KYC\");\n\n                suspendedPayments = suspendedPayments + payment;\n\n                if (directPayment) {\n                    participants[participant].suspendedDirectWeiAmount = participants[participant].suspendedDirectWeiAmount.add(payment);\n                } else {\n                    participantSuspendedExternalPaymentChecksums[participant].push(externalPaymentChecksum);\n                    participants[participant].suspendedExternalWeiAmount = participants[participant].suspendedExternalWeiAmount.add(payment);\n                    suspendedExternalPayments[externalPaymentChecksum] = payment;\n                }\n\n                emit PaymentSuspended(participant);\n\n                return;\n            }\n        }\n\n        // unspent reminder must be returned back to participant\n        if (paymentReminder > 0) {\n            if (directPayment) {\n                participant.transfer(paymentReminder);\n            } else {\n                emit ExternalPaymentReminder(paymentReminder, externalPaymentChecksum);\n            }\n        }\n\n        if (directPayment) {\n            participants[participant].processedDirectWeiAmount = participants[participant].processedDirectWeiAmount.add(spent);\n        } else {\n            participants[participant].processedExternalWeiAmount = participants[participant].processedExternalWeiAmount.add(spent);\n        }\n\n        require(token.transfer(participant, processedTokenCount), \"Failed to transfer tokens\");\n        \n        if (soldOut) {\n            state = CrowdsaleState.SoldOut;\n        }\n        \n        tokensSold = tokensSold + processedTokenCount;\n\n        emit PaymentProcessed(spent, participant, externalPaymentChecksum, processedTokenCount);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fallback",
+        "code": "function () public payable {\n        if (state == CrowdsaleState.Ended) {\n            msg.sender.transfer(msg.value);\n            refundParticipant(msg.sender);\n        } else {\n            require(state == CrowdsaleState.Started, \"Crowdsale currently inactive\");\n            processPayment(msg.sender, msg.value, \"\");\n        }\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "proxyExchange",
+        "code": "function proxyExchange(address beneficiary, uint payment, string description, bytes32 checksum)\n    public grantOwnerOrAdmin\n    {\n        require(beneficiary != address(0), \"Beneficiary not specified\");\n        require(bytes(description).length > 0, \"Description not specified\");\n        require(checksum.length > 0, \"Checksum not specified\");\n        // make sure that payment has not been processed yet\n        require(bytes(externalPaymentDescriptions[checksum]).length == 0, \"Payment already processed\");\n\n        processPayment(beneficiary, payment, checksum);\n        \n        externalPaymentDescriptions[checksum] = description;\n        participantExternalPaymentChecksums[beneficiary].push(checksum);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "markParticipantIdentifiend",
+        "code": "function markParticipantIdentifiend(address participant) public grantOwnerOrAdmin notEnded {\n        participants[participant].identified = true;\n\n        if (participants[participant].suspendedDirectWeiAmount > 0) {\n            processPayment(participant, participants[participant].suspendedDirectWeiAmount, \"\");\n            suspendedPayments = suspendedPayments.sub(participants[participant].suspendedDirectWeiAmount);\n            participants[participant].suspendedDirectWeiAmount = 0;\n        }\n\n        if (participants[participant].suspendedExternalWeiAmount > 0) {\n            bytes32[] storage checksums = participantSuspendedExternalPaymentChecksums[participant];\n            for (uint i = 0; i < checksums.length; i++) {\n                processPayment(participant, suspendedExternalPayments[checksums[i]], checksums[i]);\n                suspendedExternalPayments[checksums[i]] = 0;\n            }\n            participants[participant].suspendedExternalWeiAmount = 0;\n            participantSuspendedExternalPaymentChecksums[participant] = new bytes32[](0);\n        }\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=exchangeCalculator; operation=乘法与加法; code=`uint newProcessedTokenCount = _processedTokenCount + portions * currentExchangeRate.tokens;`; reason=参数`_processedTokenCount`与由`_paymentReminder`和状态汇率派生的`portions`、`currentExchangeRate.tokens`进行未保护的乘法和加法，结果作为返回的已处理代币数量。",
+        "scope=exchangeCalculator; operation=乘法与减法; code=`uint newPaymentReminder = _paymentReminder - portions * currentExchangeRate.price;`; reason=参数`_paymentReminder`与由输入和状态汇率派生的份额、价格进行未保护的乘法和减法，结果作为返回的支付找零金额。",
+        "scope=exchangeCalculator; operation=加法; code=`uint newSalePosition = salePosition + newProcessedTokenCount;`; reason=参数`salePosition`与计算出的代币数量进行未保护加法，结果被传入递归调用并影响后续销售档位及返回金额、代币数量的计算。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

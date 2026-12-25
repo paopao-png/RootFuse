@@ -1,0 +1,58 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "enter",
+  "source_code": "function enter() {\n  if(active ==0){\n  msg.sender.send(msg.value);\n  return;\n  }\n  if(FirstRun == 1){\n  balance = msg.value;\n  FirstRun = 0;\n  }\n    if(msg.value < 10 finney){\n        msg.sender.send(msg.value);\n        return;\n    }\n    uint amount;\n\tuint reward;\n    fee = msg.value / 10;\n    owner.send(fee);\n    fee = 0;\n    amount = msg.value * 9 / 10;\n    balanceLimit = balance * 8 / 10;\n    if (amount > balanceLimit){\n        msg.sender.send(amount - balanceLimit);\n        amount = balanceLimit;\n    }\n    var toss = uint(sha3(msg.gas)) + uint(sha3(block.timestamp));\n    if (toss % 2 == 0){\n    balance = balance + amount ;\n    }\n    else{\n\treward = amount * 2;\n    msg.sender.send(reward);\n    }\n  }",
+  "min_context": {
+    "state_variables": [
+      "uint fee;",
+      "uint public balance = 0;",
+      "uint  balanceLimit = 0;",
+      "address public owner;",
+      "uint public active = 1;",
+      "uint FirstRun = 1;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() {\n    enter();\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=乘法后用于转账金额; code=`amount = msg.value * 9 / 10;`; reason=msg.value 参与未经完整保护的乘法，计算结果 amount 随后作为转账金额使用",
+        "scope=enter; operation=乘法后写入关键状态; code=`balanceLimit = balance * 8 / 10;`; reason=可增长状态 balance 参与未经完整保护的乘法，结果写入状态变量 balanceLimit",
+        "scope=enter; operation=加法写入余额状态; code=`balance = balance + amount ;`; reason=可增长状态 balance 与源自 msg.value 的 amount 进行未经保护的加法，结果写入余额状态",
+        "scope=enter; operation=乘法后用于转账金额; code=`reward = amount * 2;`; reason=源自 msg.value 的 amount 参与未经保护的乘法，结果 reward 随后作为转账金额使用"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=减法前置范围检查; code=`if (amount > balanceLimit){`; reason=该条件保证执行分支内 amount 严格大于 balanceLimit，从而约束后续减法不会下溢",
+        "scope=enter; operation=被保护的减法; code=`msg.sender.send(amount - balanceLimit);`; reason=该减法使用与前置检查相同的 amount 和 balanceLimit，且两者之间未被修改"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

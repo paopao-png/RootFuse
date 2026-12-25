@@ -1,0 +1,33 @@
+{
+  "solc_version": "^0.4.10",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _to, uint256 _value)\n\t{\n\t\tbalanceOf[msg.sender] -= _value;\n\t\tbalanceOf[_to] += _value;\n\t\tTransfer(msg.sender, _to, _value);\n\t}",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=减法复合赋值; code=`balanceOf[msg.sender] -= _value;`; reason=函数参数_value参与未受保护的减法并写入余额状态，Solidity ^0.4.10不保证默认下溢检查",
+        "scope=transfer; operation=加法复合赋值; code=`balanceOf[_to] += _value;`; reason=函数参数_value参与未受保护的加法并写入接收方余额状态，Solidity ^0.4.10不保证默认溢出检查"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

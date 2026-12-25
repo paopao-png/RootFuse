@@ -1,0 +1,64 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "Participate",
+  "source_code": "function Participate(uint deposit) private {\n                uint total_multiplier=Min_multiplier;\n                if(Balance < 1 ether && players.length>1){\n                    total_multiplier+=100;\n                }\n                if( (players.length % 10)==0 && players.length>1 ){\n                    total_multiplier+=100;\n                }\n                players.push(Player(msg.sender, (deposit * total_multiplier) / 1000, false));\n                WinningPot += (deposit * PotFrac) / 1000;\n                fees += (deposit * feeFrac) / 1000;\n                Balance += (deposit * (1000 - ( feeFrac + PotFrac ))) / 1000;\n                if(  ( deposit > 1 ether ) && (deposit > players[Payout_id].payout) ){\n                    uint roll = random(100);\n                    if( roll % 10 == 0 ){\n                        msg.sender.send(WinningPot);\n                        WinningPot=0;\n                    }\n                }\n                while ( Balance > players[Payout_id].payout ) {\n                    Last_Payout = players[Payout_id].payout;\n                    players[Payout_id].addr.send(Last_Payout);\n                    Balance -= players[Payout_id].payout;\n                    players[Payout_id].paid=true;\n                    Payout_id += 1;\n                }\n        }",
+  "min_context": {
+    "state_variables": [
+      "uint private Balance = 0;",
+      "uint private Payout_id = 0;",
+      "uint private Last_Payout = 0;",
+      "uint private WinningPot = 0;",
+      "uint private Min_multiplier = 1100;",
+      "uint private fees = 0;",
+      "uint private feeFrac = 20;",
+      "uint private PotFrac = 30;",
+      "Player[] private players;",
+      "uint256 constant private salt =  block.timestamp;"
+    ],
+    "structs": [
+      "struct Player {\n            address addr;\n            uint payout;\n            bool paid;\n        }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "random",
+        "code": "function random(uint Max) constant private returns (uint256 result){\n        //get the best seed for randomness\n        uint256 x = salt * 100 / Max;\n        uint256 y = salt * block.number / (salt % 5) ;\n        uint256 seed = block.number/3 + (salt % 300) + Last_Payout +y; \n        uint256 h = uint256(block.blockhash(seed)); \n    \n        return uint256((h / x)) % Max + 1; //random number between 1 and Max\n    }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "init",
+        "code": "function init() private {\n            uint deposit=msg.value;\n            if (msg.value < 500 finney) { //only participation with >1 ether accepted\n                    msg.sender.send(msg.value);\n                    return;\n            }\n            if (msg.value > 20 ether) { //only participation with <20 ether accepted\n                    msg.sender.send(msg.value- (20 ether));\n                    deposit=20 ether;\n            }\n            Participate(deposit);\n        }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fallback",
+        "code": "function() {\n            init();\n        }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=Participate; operation=乘法及除法; code=`players.push(Player(msg.sender, (deposit * total_multiplier) / 1000, false));`; reason=函数参数 deposit 与可由 players.length 影响的 total_multiplier 参与未经保护的乘法，计算结果写入 players 数组中的 payout 字段",
+        "scope=Participate; operation=复合加法、乘法及除法; code=`WinningPot += (deposit * PotFrac) / 1000;`; reason=函数参数 deposit 参与未经保护的乘法，结果通过复合加法写入关键奖金状态 WinningPot",
+        "scope=Participate; operation=复合加法、乘法及除法; code=`fees += (deposit * feeFrac) / 1000;`; reason=函数参数 deposit 参与未经保护的乘法，结果通过复合加法写入费用状态 fees",
+        "scope=Participate; operation=复合加法、乘法、减法及除法; code=`Balance += (deposit * (1000 - ( feeFrac + PotFrac ))) / 1000;`; reason=函数参数 deposit 与状态变量 feeFrac、PotFrac 参与多个未经保护的整数运算，结果写入关键余额状态 Balance",
+        "scope=Participate; operation=复合减法; code=`Balance -= players[Payout_id].payout;`; reason=可增长的玩家数组中 payout 值参与未经保护的减法并写入关键余额状态 Balance，循环条件与该减法之间存在转账调用，不能作为该减法的有效运算前范围保护"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

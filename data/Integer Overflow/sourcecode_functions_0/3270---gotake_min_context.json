@@ -1,0 +1,22 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "gotake",
+  "source_code": "function gotake() public  {\n        if (fomo3d.getTimeLeft() > 50) { revert(); }\n        address(fomo3d).call.value(fomo3d.getBuyPrice())();\n    }",
+  "min_context": {
+    "state_variables": [
+      "FoMo3DlongInterface fomo3d;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

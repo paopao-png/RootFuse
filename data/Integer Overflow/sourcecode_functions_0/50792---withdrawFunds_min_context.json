@@ -1,0 +1,45 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "withdrawFunds",
+  "source_code": "function withdrawFunds (uint256 _weiToWithdraw) public {\n        require(balances[msg.sender] >= _weiToWithdraw);\n        require(_weiToWithdraw <= withdrawalLimit);\n        require(msg.sender.call.value(_weiToWithdraw)());\n        balances[msg.sender] = balances[msg.sender].sub(_weiToWithdraw);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public withdrawalLimit = 1 ether;",
+      "mapping(address => uint256) public balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdrawFunds; operation=complete_safemath; code=`balances[msg.sender] = balances[msg.sender].sub(_weiToWithdraw);`; reason=余额扣减通过 SafeMath 风格的 sub 完成，库实现会在减法前断言减数不大于被减数，覆盖该关键下溢节点"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

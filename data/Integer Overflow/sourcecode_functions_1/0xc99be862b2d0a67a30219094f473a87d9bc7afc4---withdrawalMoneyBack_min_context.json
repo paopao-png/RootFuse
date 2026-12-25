@@ -1,0 +1,38 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "withdrawalMoneyBack",
+  "source_code": "function    withdrawalMoneyBack() public {\n        uint    amount;\n        if (crowdsaleClosed == true && crowdsaleSuccess == false) {\n            amount = balanceOf[msg.sender] * price;\n            balanceOf[msg.sender] = 0;\n            amountRaised -= amount;\n            msg.sender.transfer(amount);\n            FundTransfer(msg.sender, amount, false);\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint        public amountRaised;",
+      "uint        public price;",
+      "mapping(address => uint256) public balanceOf;",
+      "bool    public crowdsaleClosed = false;",
+      "bool    public crowdsaleSuccess = false;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdrawalMoneyBack; operation=乘法; code=`amount = balanceOf[msg.sender] * price;`; reason=可增长的余额状态 balanceOf[msg.sender] 与状态价格 price 进行未保护乘法，结果写入 amount 并用于后续转账金额",
+        "scope=withdrawalMoneyBack; operation=减法; code=`amountRaised -= amount;`; reason=amount 由前述未保护乘法得到，未受完整 SafeMath、有效运算前范围检查或编译器默认检查保护即用于关键筹款总额状态的减法写入",
+        "scope=withdrawalMoneyBack; operation=转账金额; code=`msg.sender.transfer(amount);`; reason=由未保护乘法得到的 amount 被直接作为向调用者转账的金额"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

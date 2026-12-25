@@ -1,0 +1,1 @@
+The function is a public view accessor that reads balances[_owner] from the balances mapping and returns it. It performs no arithmetic, makes no external or internal calls, and does not modify storage or transfer assets, so its result depends only on the existing stored balance for the supplied address.

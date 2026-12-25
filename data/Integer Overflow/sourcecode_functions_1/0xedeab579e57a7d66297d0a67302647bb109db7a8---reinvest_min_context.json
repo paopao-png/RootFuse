@@ -1,0 +1,71 @@
+{
+  "solc_version": "^0.4.20",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "reinvest",
+  "source_code": "function reinvest()\n        onlyStronghands()\n        public\n    {\n        uint256 _dividends = myDividends(false);\n        address _customerAddress = msg.sender;\n        payoutsTo_[_customerAddress] +=  (int256) (_dividends * magnitude);\n        _dividends += referralBalance_[_customerAddress];\n        referralBalance_[_customerAddress] = 0;\n        uint256 _tokens = purchaseTokens(_dividends, 0x0);\n        emit onReinvestment(_customerAddress, _dividends, _tokens);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint8 constant internal dividendFee_ = 20;",
+      "uint256 constant internal tokenPriceInitial_ = 0.0000001 ether;",
+      "uint256 constant internal tokenPriceIncremental_ = 0.00000001 ether;",
+      "uint256 constant internal magnitude = 2**64;",
+      "uint256 public stakingRequirement = 0;",
+      "mapping(address => uint256) internal tokenBalanceLedger_;",
+      "mapping(address => address) internal referralOf_;",
+      "mapping(address => uint256) internal referralBalance_;",
+      "mapping(address => int256) internal payoutsTo_;",
+      "mapping(address => bool) internal alreadyBought;",
+      "uint256 internal tokenSupply_ = 0;",
+      "uint256 internal profitPerShare_;",
+      "mapping(address => bool) internal whitelisted_;",
+      "bool internal whitelist_ = true;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyStronghands() {\n        require(myDividends(true) > 0);\n        _;\n    }",
+      "modifier limitBuy() {\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "myDividends",
+        "code": "function myDividends(bool _includeReferralBonus)\n        public\n        view\n        returns(uint256)\n    {\n        address _customerAddress = msg.sender;\n        return _includeReferralBonus ? dividendsOf(_customerAddress) + referralBalance_[_customerAddress] : dividendsOf(_customerAddress) ;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "purchaseTokens",
+        "code": "function purchaseTokens(uint256 _incomingEthereum, address _referredBy)\n        limitBuy()\n        internal\n        returns(uint256)\n    {\n\n        //As long as the whitelist is true, only whitelisted people are allowed to buy.\n\n        // if the person is not whitelisted but whitelist is true/active, revert the transaction\n        if (whitelisted_[msg.sender] == false && whitelist_ == true) {\n            revert();\n        }\n        // data setup\n        address _customerAddress = msg.sender;\n        uint256 _undividedDividends = SafeMath.div(SafeMath.mul(_incomingEthereum, dividendFee_), 100); // 20% dividendFee_\n\n\n        uint256 _referralBonus = SafeMath.div(_undividedDividends, 2); // 50% of dividends: 10%\n\n        uint256 _dividends = SafeMath.sub(_undividedDividends, _referralBonus);\n\n        uint256 _taxedEthereum = SafeMath.sub(_incomingEthereum, (_undividedDividends));\n        uint256 _amountOfTokens = ethereumToTokens_(_taxedEthereum);\n        uint256 _fee = _dividends * magnitude;\n\n\n        // no point in continuing execution if OP is a poorfag russian hacker\n        // prevents overflow in the case that the pyramid somehow magically starts being used by everyone in the world\n        // (or hackers)\n        // and yes we know that the safemath function automatically rules out the \"greater then\" equasion.\n        require(_amountOfTokens > 0 && (SafeMath.add(_amountOfTokens,tokenSupply_) > tokenSupply_));\n\n        // is the user referred by a masternode?\n        if(\n            // is this a referred purchase?\n            _referredBy != 0x0000000000000000000000000000000000000000 &&\n\n            // no cheating!\n            _referredBy != _customerAddress &&\n\n            // does the referrer have at least X whole tokens?\n            // i.e is the referrer a godly chad masternode\n            tokenBalanceLedger_[_referredBy] >= stakingRequirement &&\n\n            referralOf_[_customerAddress] == 0x0000000000000000000000000000000000000000 &&\n\n            alreadyBought[_customerAddress] == false\n        ){\n            referralOf_[_customerAddress] = _referredBy;\n\n            // wealth redistribution\n            referralBalance_[_referredBy] = SafeMath.add(referralBalance_[_referredBy], (_referralBonus / 2)); // Tier 1 gets 50% of referrals (5%)\n\n            address tier2 = referralOf_[_referredBy];\n\n            if (tier2 != 0x0000000000000000000000000000000000000000 && tokenBalanceLedger_[tier2] >= stakingRequirement) {\n                referralBalance_[tier2] = SafeMath.add(referralBalance_[tier2], (_referralBonus*30 / 100)); // Tier 2 gets 30% of referrals (3%)\n\n                //address tier3 = referralOf_[tier2];\n\n                if (referralOf_[tier2] != 0x0000000000000000000000000000000000000000 && tokenBalanceLedger_[referralOf_[tier2]] >= stakingRequirement) {\n                    referralBalance_[referralOf_[tier2]] = SafeMath.add(referralBalance_[referralOf_[tier2]], (_referralBonus*20 / 100)); // Tier 3 get 20% of referrals (2%)\n                    }\n                else {\n                    _dividends = SafeMath.add(_dividends, (_referralBonus*20 / 100));\n                    _fee = _dividends * magnitude;\n                }\n            }\n            else {\n                _dividends = SafeMath.add(_dividends, (_referralBonus*50 / 100));\n                _fee = _dividends * magnitude;\n            }\n\n        } else {\n            // no ref purchase\n            // add the referral bonus back to the global dividends cake\n            _dividends = SafeMath.add(_dividends, _referralBonus);\n            _fee = _dividends * magnitude;\n        }\n\n        // we can't give people infinite ethereum\n        if(tokenSupply_ > 0){\n\n            // add tokens to the pool\n            tokenSupply_ = SafeMath.add(tokenSupply_, _amountOfTokens);\n\n            // take the amount of dividends gained through this transaction, and allocates them evenly to each shareholder\n            profitPerShare_ += (_dividends * magnitude / (tokenSupply_));\n\n            // calculate the amount of tokens the customer receives over his purchase\n            _fee = _fee - (_fee-(_amountOfTokens * (_dividends * magnitude / (tokenSupply_))));\n\n        } else {\n            // add tokens to the pool\n            tokenSupply_ = _amountOfTokens;\n        }\n\n        // update circulating supply & the ledger address for the customer\n        tokenBalanceLedger_[_customerAddress] = SafeMath.add(tokenBalanceLedger_[_customerAddress], _amountOfTokens);\n\n        // Tells the contract that the buyer doesn't deserve dividends for the tokens before they owned them;\n        //really i know you think you do but you don't\n        int256 _updatedPayouts = (int256) ((profitPerShare_ * _amountOfTokens) - _fee);\n        payoutsTo_[_customerAddress] += _updatedPayouts;\n        alreadyBought[_customerAddress] = true;\n        // fire event\n        emit onTokenPurchase(_customerAddress, _incomingEthereum, _amountOfTokens, _referredBy);\n\n        return _amountOfTokens;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "dividendsOf",
+        "code": "function dividendsOf(address _customerAddress)\n        view\n        public\n        returns(uint256)\n    {\n        return (uint256) ((int256)(profitPerShare_ * tokenBalanceLedger_[_customerAddress]) - payoutsTo_[_customerAddress]) / magnitude;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "ethereumToTokens_",
+        "code": "function ethereumToTokens_(uint256 _ethereum)\n        internal\n        view\n        returns(uint256)\n    {\n        uint256 _tokenPriceInitial = tokenPriceInitial_ * 1e18;\n        uint256 _tokensReceived =\n         (\n            (\n                // underflow attempts BTFO\n                SafeMath.sub(\n                    (sqrt\n                        (\n                            (_tokenPriceInitial**2)\n                            +\n                            (2*(tokenPriceIncremental_ * 1e18)*(_ethereum * 1e18))\n                            +\n                            (((tokenPriceIncremental_)**2)*(tokenSupply_**2))\n                            +\n                            (2*(tokenPriceIncremental_)*_tokenPriceInitial*tokenSupply_)\n                        )\n                    ), _tokenPriceInitial\n                )\n            )/(tokenPriceIncremental_)\n        )-(tokenSupply_)\n        ;\n\n        return _tokensReceived;\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=reinvest; operation=乘法及有符号复合加法; code=`payoutsTo_[_customerAddress] +=  (int256) (_dividends * magnitude);`; reason=_dividends 来自函数内调用 myDividends(false)，参与未经 SafeMath、运算前范围检查或编译器默认检查保护的乘法，并经 int256 转换后复合写入 payoutsTo_ 这一关键分红记账状态",
+        "scope=reinvest; operation=复合加法; code=`_dividends += referralBalance_[_customerAddress];`; reason=来自可增长 referralBalance_ 状态的数值与 _dividends 进行未保护加法，结果随后作为 purchaseTokens 的金额参数使用",
+        "scope=reinvest; operation=金额传递; code=`uint256 _tokens = purchaseTokens(_dividends, 0x0);`; reason=前述未保护加法的结果被传入内部购币流程，作为交易金额语义的输入到达关键处理位置"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

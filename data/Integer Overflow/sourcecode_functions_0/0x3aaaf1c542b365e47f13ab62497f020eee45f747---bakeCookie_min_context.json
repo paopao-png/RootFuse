@@ -1,0 +1,29 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "bakeCookie",
+  "source_code": "function bakeCookie(string wish) {\n                var cookiesCount = cookies[msg.sender].push(wish);\n                if (cookiesCount == 1) {\n                        bakers.push(msg.sender);\n                }\n        }",
+  "min_context": {
+    "state_variables": [
+      "address[] bakers;",
+      "mapping(address => string[]) cookies;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "ChineseCookies",
+        "code": "function ChineseCookies() {\n                bakeCookie(\"A friend asks only for your time not your money.\");\n                bakeCookie(\"If you refuse to accept anything but the best, you very often get it.\");\n                bakeCookie(\"A smile is your passport into the hearts of others.\");\n                bakeCookie(\"A good way to keep healthy is to eat more Chinese food.\");\n                bakeCookie(\"Your high-minded principles spell success.\");\n                bakeCookie(\"Hard work pays off in the future, laziness pays off now.\");\n                bakeCookie(\"Change can hurt, but it leads a path to something better.\");\n                bakeCookie(\"Enjoy the good luck a companion brings you.\");\n                bakeCookie(\"People are naturally attracted to you.\");\n                bakeCookie(\"A chance meeting opens new doors to success and friendship.\");\n                bakeCookie(\"You learn from your mistakes... You will learn a lot today.\");\n        }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

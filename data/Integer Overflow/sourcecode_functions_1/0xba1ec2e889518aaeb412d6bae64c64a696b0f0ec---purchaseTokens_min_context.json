@@ -1,0 +1,88 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "purchaseTokens",
+  "source_code": "function purchaseTokens(uint256 _incomingEthereum, address _referredBy)\n        internal\n        returns(uint256)\n    {\n        address _customerAddress = msg.sender;\n        uint256 _undividedDividends = SafeMath.div(_incomingEthereum, dividendFee_);\n        uint256 _referralBonus = SafeMath.div(_undividedDividends, 3);\n        uint256 _dividends = SafeMath.sub(_undividedDividends, _referralBonus);\n        uint256 _taxedEthereum = SafeMath.sub(_incomingEthereum, _undividedDividends);\n        uint256 _amountOfTokens = ethereumToTokens_(_taxedEthereum);\n        uint256 _fee = _dividends * magnitude;\n        require(_amountOfTokens > 0 && (SafeMath.add(_amountOfTokens,tokenSupply_) > tokenSupply_));\n        if(\n            _referredBy != 0x0000000000000000000000000000000000000000 &&\n            _referredBy != _customerAddress &&\n            tokenBalanceLedger_[_referredBy] >= stakingRequirement\n        ){\n            referralBalance_[_referredBy] = SafeMath.add(referralBalance_[_referredBy], _referralBonus);\n        } else {\n            referralBalance_[owner] = SafeMath.add(referralBalance_[owner], _referralBonus);\n        }\n        if(tokenSupply_ > 0){\n            tokenSupply_ = SafeMath.add(tokenSupply_, _amountOfTokens);\n            profitPerShare_ += (_dividends * magnitude / (tokenSupply_));\n            _fee = _fee - (_fee-(_amountOfTokens * (_dividends * magnitude / (tokenSupply_))));\n        } else {\n            tokenSupply_ = _amountOfTokens;\n        }\n        tokenBalanceLedger_[_customerAddress] = SafeMath.add(tokenBalanceLedger_[_customerAddress], _amountOfTokens);\n        int256 _updatedPayouts = (int256) ((profitPerShare_ * _amountOfTokens) - _fee);\n        payoutsTo_[_customerAddress] += _updatedPayouts;\n        onTokenPurchase(_customerAddress, _incomingEthereum, _amountOfTokens, _referredBy);\n        return _amountOfTokens;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint8 constant internal dividendFee_ = 10;",
+      "uint256 constant internal tokenPriceInitial_ = 0.0000001 ether;",
+      "uint256 constant internal tokenPriceIncremental_ = 0.00000001 ether;",
+      "uint256 constant internal magnitude = 2**64;",
+      "uint256 public stakingRequirement = 100e18;",
+      "mapping(address => uint256) internal tokenBalanceLedger_;",
+      "mapping(address => uint256) internal referralBalance_;",
+      "mapping(address => int256) internal payoutsTo_;",
+      "uint256 internal tokenSupply_ = 0;",
+      "uint256 internal profitPerShare_;",
+      "address public owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "ethereumToTokens_",
+        "code": "function ethereumToTokens_(uint256 _ethereum)\n        internal\n        view\n        returns(uint256)\n    {\n        uint256 _tokenPriceInitial = tokenPriceInitial_ * 1e18;\n        uint256 _tokensReceived = \n         (\n            (\n                // underflow attempts BTFO\n                SafeMath.sub(\n                    (sqrt\n                        (\n                            (_tokenPriceInitial**2)\n                            +\n                            (2*(tokenPriceIncremental_ * 1e18)*(_ethereum * 1e18))\n                            +\n                            (((tokenPriceIncremental_)**2)*(tokenSupply_**2))\n                            +\n                            (2*(tokenPriceIncremental_)*_tokenPriceInitial*tokenSupply_)\n                        )\n                    ), _tokenPriceInitial\n                )\n            )/(tokenPriceIncremental_)\n        )-(tokenSupply_)\n        ;\n  \n        return _tokensReceived;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "sqrt",
+        "code": "function sqrt(uint x) internal pure returns (uint y) {\n        uint z = (x + 1) / 2;\n        y = x;\n        while (z < y) {\n            y = z;\n            z = (x / z + z) / 2;\n        }\n    }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "buy",
+        "code": "function buy(address _referredBy)\n        public\n        payable\n        returns(uint256)\n        \n    {\n        require(msg.value >= minimumprice);\n        purchaseTokens(msg.value, _referredBy);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function()\n        payable\n        public\n    {\n        purchaseTokens(msg.value, 0x0);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "reinvest",
+        "code": "function reinvest()\n        onlyStronghands()\n        public\n    {\n        // fetch dividends\n        uint256 _dividends = myDividends(false); // retrieve ref. bonus later in the code\n        \n        // pay out the dividends virtually\n        address _customerAddress = msg.sender;\n        payoutsTo_[_customerAddress] +=  (int256) (_dividends * magnitude);\n        \n        // retrieve ref. bonus\n        _dividends += referralBalance_[_customerAddress];\n        referralBalance_[_customerAddress] = 0;\n        \n        // dispatch a buy order with the virtualized \"withdrawn dividends\"\n        uint256 _tokens = purchaseTokens(_dividends, 0x0);\n        \n        // fire event\n        onReinvestment(_customerAddress, _dividends, _tokens);\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=purchaseTokens; operation=乘法; code=`uint256 _fee = _dividends * magnitude;`; reason=_dividends 由函数参数 _incomingEthereum 经计算得出，未受保护的乘法结果随后参与 _updatedPayouts 的计算并影响用户 payoutsTo_ 状态写入",
+        "scope=purchaseTokens; operation=乘法与复合加法; code=`profitPerShare_ += (_dividends * magnitude / (tokenSupply_));`; reason=_dividends 源自传入金额，乘法及对 profitPerShare_ 的复合加法均未使用 SafeMath，结果直接写入关键的每份收益状态",
+        "scope=purchaseTokens; operation=乘法与减法; code=`_fee = _fee - (_fee-(_amountOfTokens * (_dividends * magnitude / (tokenSupply_))));`; reason=_amountOfTokens 与 _dividends 分别由传入金额及其派生计算得到，表达式含多个未保护的乘法和减法，并修改后续用于用户结算的 _fee",
+        "scope=purchaseTokens; operation=乘法、减法与窄化转换; code=`int256 _updatedPayouts = (int256) ((profitPerShare_ * _amountOfTokens) - _fee);`; reason=可增长状态 profitPerShare_ 与由传入金额导出的 _amountOfTokens 进行未保护乘法，随后未经范围验证窄化为 int256，结果用于用户收益结算",
+        "scope=purchaseTokens; operation=复合加法; code=`payoutsTo_[_customerAddress] += _updatedPayouts;`; reason=未保护的有符号复合加法将可能受前序未保护算术影响的 _updatedPayouts 写入用户 payoutsTo_ 关键状态"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=purchaseTokens; operation=complete_safemath; code=`uint256 _undividedDividends = SafeMath.div(_incomingEthereum, dividendFee_);`; reason=该除法节点通过 SafeMath.div 显式执行安全运算",
+        "scope=purchaseTokens; operation=complete_safemath; code=`uint256 _dividends = SafeMath.sub(_undividedDividends, _referralBonus);`; reason=该减法节点通过 SafeMath.sub 完整覆盖",
+        "scope=purchaseTokens; operation=complete_safemath; code=`referralBalance_[_referredBy] = SafeMath.add(referralBalance_[_referredBy], _referralBonus);`; reason=对推荐余额关键状态的加法通过 SafeMath.add 完整覆盖",
+        "scope=purchaseTokens; operation=complete_safemath; code=`tokenSupply_ = SafeMath.add(tokenSupply_, _amountOfTokens);`; reason=对 tokenSupply_ 关键状态的加法通过 SafeMath.add 完整覆盖",
+        "scope=purchaseTokens; operation=complete_safemath; code=`tokenBalanceLedger_[_customerAddress] = SafeMath.add(tokenBalanceLedger_[_customerAddress], _amountOfTokens);`; reason=对用户代币余额关键状态的加法通过 SafeMath.add 完整覆盖"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

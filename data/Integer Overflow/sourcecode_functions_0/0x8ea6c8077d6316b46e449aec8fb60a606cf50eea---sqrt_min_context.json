@@ -1,0 +1,42 @@
+{
+  "solc_version": "0.4.6",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "sqrt",
+  "source_code": "function sqrt(uint x) returns (uint) {\n        if (x > masterCalculator.length + 1) return 0;\n        else return masterCalculator[x].squareRoot;\n    }",
+  "min_context": {
+    "state_variables": [
+      "MasterCalculators[] public masterCalculator;"
+    ],
+    "structs": [
+      "struct MasterCalculators {\n        \n        address ethereumAddress;\n        string name;\n        uint squareRoot;\n        \n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "medium",
+      "evidence": [
+        "scope=sqrt; operation=加法; code=`if (x > masterCalculator.length + 1) return 0;`; reason=可增长状态数组长度参与未受保护的加法，结果直接用于控制数组索引读取前的关键边界条件，Solidity 0.4.6 不提供默认算术溢出检查"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=sqrt; operation=边界比较中的原始加法; code=`if (x > masterCalculator.length + 1) return 0;`; reason=原始加法表达式 `masterCalculator.length + 1` 直接出现在 if 比较条件中，数组长度可能增长且该加法在 Solidity 0.4.6 下未受默认溢出检查保护"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

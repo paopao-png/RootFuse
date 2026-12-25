@@ -1,0 +1,55 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _to, uint256 _value) public returns (bool) {\n    require(_value <= balances[msg.sender]);\n    require(_to != address(0));\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    if (balances[_to] == 0) holders.push(_to);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) internal balances;",
+      "address[] public holders;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n    assert(_b <= _a);\n    return _a - _b;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n    c = _a + _b;\n    assert(c >= _a);\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=valid_precondition_range_check; code=`require(_value <= balances[msg.sender]);`; reason=该前置条件约束了同一余额与减数，且在减法前执行",
+        "scope=transfer; operation=valid_precondition_range_check; code=`balances[msg.sender] = balances[msg.sender].sub(_value);`; reason=该减法的被减数与减数均受前述范围检查约束",
+        "scope=transfer; operation=complete_safemath; code=`balances[msg.sender] = balances[msg.sender].sub(_value);`; reason=余额扣减通过SafeMath风格的sub执行",
+        "scope=transfer; operation=complete_safemath; code=`balances[_to] = balances[_to].add(_value);`; reason=余额增加通过SafeMath风格的add执行"
+      ],
+      "subtypes": [
+        "complete_safemath",
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

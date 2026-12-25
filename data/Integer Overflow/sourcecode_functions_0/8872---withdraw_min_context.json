@@ -1,0 +1,36 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "withdraw",
+  "source_code": "function withdraw(uint amount) {\n        if (tokens[0][msg.sender] < amount) throw;\n        tokens[0][msg.sender] = tokens[0][msg.sender] - amount;\n        if (!msg.sender.call.value(amount)()) throw;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => mapping (address => uint)) public tokens;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdraw; operation=前置范围检查; code=`if (tokens[0][msg.sender] < amount) throw;`; reason=该检查在减法前确保被减数 tokens[0][msg.sender] 不小于减数 amount",
+        "scope=withdraw; operation=受保护的减法; code=`tokens[0][msg.sender] = tokens[0][msg.sender] - amount;`; reason=该减法使用与前置检查相同的余额和 amount，检查与运算之间不存在相关操作数变更或外部调用"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

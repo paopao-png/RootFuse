@@ -1,0 +1,44 @@
+{
+  "solc_version": "^0.4.10",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _to, uint256 _value) returns (bool success) {\n      if (balances[msg.sender] >= _value && _value > 0) {\n        balances[msg.sender] -= _value;\n        balances[_to] += _value;\n        Transfer(msg.sender, _to, _value);\n        return true;\n      } else {\n        return false;\n      }\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=加法复合赋值; code=`balances[_to] += _value;`; reason=外部参数 _value 参与未受保护的加法，并将结果写入接收方余额这一关键状态，编译版本 ^0.4.10 不提供 Solidity 0.8+ 默认算术检查。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=运算前范围检查; code=`if (balances[msg.sender] >= _value && _value > 0) {`; reason=条件在减法执行前约束同一发送方余额 balances[msg.sender] 不小于同一减数 _value。",
+        "scope=transfer; operation=减法复合赋值; code=`balances[msg.sender] -= _value;`; reason=该减法使用的操作数未在前置条件后改变，前置范围检查足以防止此次下溢。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

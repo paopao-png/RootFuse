@@ -1,0 +1,79 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "withdraw",
+  "source_code": "function withdraw()\n        public\n    {\n        uint256 _blockNo = block.number;\n        uint256 _leaveWithdraw = invested_m[msg.sender].maxWithdraw.sub(invested_m[msg.sender].canWithdraw);\n        uint256 _blockSub;\n        if (_blockNo < startBlockNo)\n        {\n            _blockSub = 0;\n        } else {\n            if (invested_m[msg.sender].atBlock < startBlockNo)\n            {\n                _blockSub = _blockNo.sub(startBlockNo);\n            } else {\n                _blockSub = _blockNo.sub(invested_m[msg.sender].atBlock);\n            }\n        }\n        uint256 _canAmount = ((invested_m[msg.sender].amount.mul(5) / 100).mul(_blockSub) / 5900);\n        if (_canAmount > _leaveWithdraw)\n        {\n            _canAmount = _leaveWithdraw;\n        }\n        invested_m[msg.sender].canWithdraw = _canAmount.add(invested_m[msg.sender].canWithdraw);\n        uint256 _realAmount = invested_m[msg.sender].canWithdraw.sub(invested_m[msg.sender].withdraw);\n        if (_realAmount > 0)\n        {\n            if (invested_m[msg.sender].safeAmount >= _realAmount)\n            {\n                safeFund = safeFund.sub(_realAmount);\n                invested_m[msg.sender].safeAmount = invested_m[msg.sender].safeAmount.sub(_realAmount);\n            } else {\n                uint256 _extraAmount = _realAmount.sub(invested_m[msg.sender].safeAmount);\n                if (floatFund >= _extraAmount)\n                {\n                    floatFund = floatFund.sub(_extraAmount);\n                } else {\n                    _realAmount = floatFund.add(invested_m[msg.sender].safeAmount);\n                    floatFund = 0;\n                }\n                safeFund = safeFund.sub(invested_m[msg.sender].safeAmount);\n                invested_m[msg.sender].safeAmount = 0;\n            }\n        }\n        invested_m[msg.sender].withdraw = _realAmount.add(invested_m[msg.sender].withdraw);\n        invested_m[msg.sender].atBlock = _blockNo;\n        if (_realAmount > 0)\n        {\n            msg.sender.transfer(_realAmount);\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public startBlockNo;",
+      "uint256 public floatFund;",
+      "uint256 public safeFund;",
+      "mapping (address => Investment) public invested_m;"
+    ],
+    "structs": [
+      "struct Investment {\n        uint256 amount;\n        uint256 safeAmount;\n        uint256 atBlock;\n        uint256 withdraw;\n        uint256 canWithdraw;\n        uint256 maxWithdraw;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for *;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function()\n        public\n        payable\n    {\n        if (msg.value == 0)\n        {\n            withdraw();\n        } else {\n            invest(2, address(0));\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "invest",
+        "code": "function invest(uint8 _type, address _ref)\n        public\n        payable\n    {\n        uint256 _eth = msg.value;\n        uint256 _now = now;\n        uint256 _safe_p;\n        uint256 _other_p;\n        uint256 _return_p;\n        uint256 _safeAmount;\n        uint256 _otherAmount;\n        uint256 _returnAmount;\n        uint256 _teamAmount;\n        uint256 _promoteAmount;\n\n        require(msg.value >= 1000000000, \"not enough ether\");\n\n        withdraw();\n\n        if (invested_m[msg.sender].amount == 0)\n        {\n            people = people.add(1);\n        }\n\n        if (_type == 1)\n        {\n            _safe_p = 80;\n            _other_p = 5;\n            _return_p = 130;\n        } else {\n            _safe_p = 40;\n            _other_p = 25;\n            _return_p = 170;\n        }\n\n        _safeAmount = (_eth.mul(_safe_p) / 100);\n        _returnAmount = (_eth.mul(_return_p) / 100);\n\n        invested_m[msg.sender].amount = _eth.add(invested_m[msg.sender].amount);\n        invested_m[msg.sender].safeAmount = _safeAmount.add(invested_m[msg.sender].safeAmount);\n        invested_m[msg.sender].maxWithdraw = _returnAmount.add(invested_m[msg.sender].maxWithdraw);\n\n        total = total.add(_eth);\n        safeFund = safeFund.add(_safeAmount);\n        \n        //start ?\n        if (block.number < startBlockNo && startTotal <= total) \n        {\n            startBlockNo = block.number;\n        }\n\n        if (_ref != address(0) && _ref != msg.sender)\n        {\n            uint256 _refTotal = invested_m[_ref].amount;\n            if (_refTotal < 5000000000000000000)\n            {\n                _promoteAmount = (_eth.mul(3) / 100);\n                _teamAmount = (_eth.mul(7) / 100);\n            } else if (_refTotal < 20000000000000000000) {\n                _promoteAmount = (_eth.mul(5) / 100);\n                _teamAmount = (_eth.mul(5) / 100);\n            } else {\n                _promoteAmount = (_eth.mul(7) / 100);\n                _teamAmount = (_eth.mul(3) / 100);\n            }\n\n            _ref.transfer(_promoteAmount);\n        } else {\n            _teamAmount = (_eth.mul(10) / 100);\n        }\n\n        owner.transfer(_teamAmount);\n\n        _otherAmount = (_eth.mul(_other_p) / 100);\n\n        floatFund = floatFund.add(_otherAmount);\n\n        // bonus\n        if (bonusEndTime != 0 && bonusEndTime < _now)\n        {   \n            uint256 bonus_t = bonus;\n            address leader_t = leader;\n            bonus = 0;\n            leader = address(0);\n            lastPrice = 0;\n            bonusEndTime = 0;\n            leader_t.transfer(bonus_t);\n        }\n        bonus = bonus.add(_otherAmount);\n    }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256) \n    {\n        require(b <= a, \"SafeMath sub failed\");\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) \n        internal \n        pure \n        returns (uint256 c) \n    {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        require(c / a == b, \"SafeMath mul failed\");\n        return c;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256 c) \n    {\n        c = a + b;\n        require(c >= a, \"SafeMath add failed\");\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdraw; operation=complete_safemath; code=`uint256 _leaveWithdraw = invested_m[msg.sender].maxWithdraw.sub(invested_m[msg.sender].canWithdraw);`; reason=最大可提现额度与已可提现额度的减法由SafeMath风格的sub完整保护，结果用于后续提现额度计算",
+        "scope=withdraw; operation=complete_safemath; code=`_blockSub = _blockNo.sub(startBlockNo);`; reason=区块高度差的减法由SafeMath风格的sub完整保护",
+        "scope=withdraw; operation=complete_safemath; code=`_blockSub = _blockNo.sub(invested_m[msg.sender].atBlock);`; reason=区块高度与记录区块高度的减法由SafeMath风格的sub完整保护",
+        "scope=withdraw; operation=complete_safemath; code=`uint256 _canAmount = ((invested_m[msg.sender].amount.mul(5) / 100).mul(_blockSub) / 5900);`; reason=该可提现金额计算中可能溢出的两处乘法均由SafeMath风格的mul保护，除法不会产生整数溢出",
+        "scope=withdraw; operation=complete_safemath; code=`invested_m[msg.sender].canWithdraw = _canAmount.add(invested_m[msg.sender].canWithdraw);`; reason=对关键可提现额度状态的加法由SafeMath风格的add完整保护",
+        "scope=withdraw; operation=complete_safemath; code=`uint256 _realAmount = invested_m[msg.sender].canWithdraw.sub(invested_m[msg.sender].withdraw);`; reason=实际提现金额的减法由SafeMath风格的sub完整保护，结果用于状态更新及转账金额",
+        "scope=withdraw; operation=complete_safemath; code=`invested_m[msg.sender].withdraw = _realAmount.add(invested_m[msg.sender].withdraw);`; reason=对已提现额度关键状态的加法由SafeMath风格的add完整保护",
+        "scope=withdraw; operation=complete_safemath; code=`msg.sender.transfer(_realAmount);`; reason=转账金额_realAmount来自此前由SafeMath风格sub计算的实际提现金额，目标函数中未对该金额实施未保护的整数算术"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

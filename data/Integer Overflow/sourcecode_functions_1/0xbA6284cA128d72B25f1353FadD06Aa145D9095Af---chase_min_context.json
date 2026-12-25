@@ -1,0 +1,101 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "chase",
+  "source_code": "function chase() private {\n        uint dValue = 100 finney;\n        if (msg.value > maxDeposit * 1 ether) {\n        \tmsg.sender.send(msg.value - maxDeposit * 1 ether);\n        \tdValue = maxDeposit * 1 ether;\n        }\n        else { dValue = msg.value; }\n        addNewDonkey(msg.sender);\n        entries.push(Entry(msg.sender, dValue, (dValue * (multiplier) / 100), false));\n        balance += (dValue * (100 - fee)) / 100;\n        donkeysInvested += dValue;\n        donkeys[msg.sender].invested += dValue;\n        uint index = ranking.length - 1;\n        uint newEntry = donkeys[msg.sender].invested;\n        bool done = false;\n        bool samePosition = false;\n        uint existingAt = ranking.length - 1;\n        while (ranking[index].invested < newEntry && !done)\n        {\n            if (index > 0)\n            {\n                done = donkeys[ranking[index - 1].addr].invested > newEntry;\n                if (ranking[index].addr == msg.sender)\n                    existingAt = index;\n                if (done)\n                {\n                    if (ranking[index].addr == msg.sender)\n                    {\n                        ranking[index] = donkeys[msg.sender];\n                        samePosition = true;\n                    }\n                }\n                if (!done) index--;\n            }\n            else\n            {\n                done = true;\n                index = 0;\n                if (ranking[index].addr == msg.sender || ranking[index].addr == address(0x0))\n                {\n                    ranking[index] = donkeys[msg.sender];\n                    samePosition = true;\n                }\n            }\n        }\n        if (!samePosition)\n        {\n            rankDown(index, existingAt);\n            ranking[index] = donkeys[msg.sender];\n        }\n        while (balance > entries[payoutOrder].payout) {\n            uint payout = entries[payoutOrder].payout;\n            entries[payoutOrder].entryAddress.send(payout);\n            entries[payoutOrder].paid = true;\n            balance -= payout;\n            carrots++;\n            payoutOrder++;\n        }\n        uint fees = this.balance - balance;\n        if (fees > 0)\n        {\n            if (entries.length >= 50 && entries.length % 5 == 0)\n            {\n                fees = dValue * fee / 100;\n                uint luckyDonkey = rand(eligibleForFees) - 1;\n                if (ranking[luckyDonkey].addr != address(0x0))\n                    ranking[luckyDonkey].addr.send(fees);\n                else\n                    donkeyKing.send(fees);\n            }\n            else\n                pig.send(fees);\n        }\n        if (donkeys[msg.sender].invested > investmentRecord)\n        {\n            donkeyKing = msg.sender;\n            NewKing(msg.sender);\n            investmentRecord = donkeys[msg.sender].invested;\n        }\n        if (ranking[0].addr != donkeys[donkeyKing].addr && ranking[0].addr != address(0x0))\n        {\n            ranking[1] = donkeys[ranking[0].addr];\n            ranking[0] = donkeys[donkeyKing];\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "address private pig;",
+      "uint private balance = 0;",
+      "uint private maxDeposit = 5;",
+      "uint private fee = 0;",
+      "uint private multiplier = 120;",
+      "uint private payoutOrder = 0;",
+      "uint private donkeysInvested = 0;",
+      "uint private investmentRecord = 0;",
+      "uint private carrots = 0;",
+      "uint private eligibleForFees = 5;",
+      "address private donkeyKing = 0x0;",
+      "mapping (address => Donkey) private donkeys;",
+      "Entry[] private entries;",
+      "Donkey[] private ranking;",
+      "uint256 constant private FACTOR =  1157920892373161954235709850086879078532699846656405640394575840079131296399;"
+    ],
+    "structs": [
+      "struct Donkey {\n        address addr;\n        string nickname;\n        uint invested;\n    }",
+      "struct Entry {\n        address entryAddress;\n        uint deposit;\n        uint payout;\n        bool paid;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "addNewDonkey",
+        "code": "function addNewDonkey(address Address) private\n    {\n        if (donkeys[Address].addr == address(0))\n        {\n            donkeys[Address].addr = Address;\n            donkeys[Address].nickname = 'GullibleDonkey';\n            donkeys[Address].invested = 0;\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "rankDown",
+        "code": "function rankDown(uint index, uint offset) private\n    {\n        for (uint i = offset; i > index; i--)\n        {\n            ranking[i] = donkeys[ranking[i-1].addr];\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "rand",
+        "code": "function rand(uint max) constant private returns (uint256 result){\n        uint256 factor = FACTOR * 100 / max;\n        uint256 lastBlockNumber = block.number - 1;\n        uint256 hashVal = uint256(block.blockhash(lastBlockNumber));\n    \n        return uint256((uint256(hashVal) / factor)) % max + 1;\n    }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "init",
+        "code": "function init() private{\n        //Only deposits >0.1ETH are allowed to join\n        if (msg.value < 100 finney) {\n            msg.sender.send(msg.value);\n            return;\n        }\n        \n        chase();\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fallback",
+        "code": "function() {\n        init();\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=chase; operation=乘法及除法; code=`entries.push(Entry(msg.sender, dValue, (dValue * (multiplier) / 100), false));`; reason=dValue 可在 else 分支直接取自 msg.value，未受保护的乘法结果被写入 Entry 的 payout 金额字段",
+        "scope=chase; operation=减法、乘法、除法及复合加法; code=`balance += (dValue * (100 - fee)) / 100;`; reason=dValue 可来自 msg.value，fee 为状态变量；原始减法、乘法及复合加法的结果写入余额状态 balance",
+        "scope=chase; operation=复合加法; code=`donkeysInvested += dValue;`; reason=dValue 可来自 msg.value，未经保护的复合加法写入累计投资额度状态",
+        "scope=chase; operation=复合加法; code=`donkeys[msg.sender].invested += dValue;`; reason=dValue 可来自 msg.value，未经保护的复合加法写入用户投资金额状态",
+        "scope=chase; operation=减法; code=`balance -= payout;`; reason=payout 取自可增长的 entries 状态数组，未经保护的减法写入余额状态 balance；此前的 send 调用不能作为该状态减法的有效前置保护",
+        "scope=chase; operation=乘法及除法; code=`fees = dValue * fee / 100;`; reason=dValue 可来自 msg.value，未保护的乘法结果赋给随后用于发送的 fees 金额"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "medium",
+      "evidence": [
+        "scope=chase; operation=比较条件中的乘法; code=`if (msg.value > maxDeposit * 1 ether) {`; reason=原始乘法直接出现在 if 比较条件中；maxDeposit 为整数状态变量，乘法结果若回绕会改变存款上限判断"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=chase; operation=运算前范围检查; code=`if (msg.value > maxDeposit * 1 ether) {`; reason=该条件在减法之前确保 msg.value 严格大于同一减数 maxDeposit * 1 ether，从而约束后续减法不下溢",
+        "scope=chase; operation=被保护的减法; code=`msg.sender.send(msg.value - maxDeposit * 1 ether);`; reason=该转账金额中的减法使用了前置条件中未改变的同一被减数和减数"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,62 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "dividends",
+  "source_code": "function dividends(address _owner) public constant returns (uint256 amount) {\n\t\treturn (uint256) ((int256)(earningsPerToken * tokenBalance[_owner]) - payouts[_owner]) / scaleFactor;\n\t}",
+  "min_context": {
+    "state_variables": [
+      "uint256 constant scaleFactor = 0x10000000000000000;",
+      "mapping(address => uint256) public tokenBalance;",
+      "mapping(address => int256) public payouts;",
+      "uint256 earningsPerToken;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "withdraw",
+        "code": "function withdraw() public {\n\t\t// Retrieve the dividends associated with the address the request came from.\n\t\tvar balance = dividends(msg.sender);\n\t\t\n\t\t// Update the payouts array, incrementing the request address by `balance`.\n\t\tpayouts[msg.sender] += (int256) (balance * scaleFactor);\n\t\t\n\t\t// Increase the total amount that's been paid out to maintain invariance.\n\t\ttotalPayouts += (int256) (balance * scaleFactor);\n\t\t\n\t\t// Send the dividends to the address that requested the withdraw.\n\t\tcontractBalance = sub(contractBalance, balance);\n\t\tsender.transfer(balance);\n\t}"
+      },
+      {
+        "depth": 1,
+        "function_name": "reinvestDividends",
+        "code": "function reinvestDividends() public {\n\t\t// Retrieve the dividends associated with the address the request came from.\n\t\tvar balance = dividends(msg.sender);\n\t\t\n\t\t// Update the payouts array, incrementing the request address by `balance`.\n\t\t// Since this is essentially a shortcut to withdrawing and reinvesting, this step still holds.\n\t\tpayouts[msg.sender] += (int256) (balance * scaleFactor);\n\t\t\n\t\t// Increase the total amount that's been paid out to maintain invariance.\n\t\ttotalPayouts += (int256) (balance * scaleFactor);\n\t\t\n\t\t// Assign balance to a new variable.\n\t\tuint value_ = (uint) (balance);\n\t\t\n\t\t// If your dividends are worth less than 1 szabo, or more than a million Ether\n\t\t// (in which case, why are you even here), abort.\n\t\tif (value_ < 0.000001 ether || value_ > 1000000 ether)\n\t\t\trevert();\n\t\t\n\t\t// A temporary reserve variable used for calculating the reward the holder gets for buying tokens.\n\t\t// (Yes, the buyer receives a part of the distribution as well!)\n\t\tvar res = reserve() - balance;\n\n\t\t// 10% of the total Ether sent is used to pay existing holders.\n\t\tvar fee = div(value_, 10);\n\t\t\n\t\t// The amount of Ether used to purchase new tokens for the caller.\n\t\tvar numEther = value_ - fee;\n\t\t\n\t\t// The number of tokens which can be purchased for numEther.\n\t\tvar numTokens = calculateDividendTokens(numEther, balance);\n\t\t\n\t\t// The buyer fee, scaled by the scaleFactor variable.\n\t\tvar buyerFee = fee * scaleFactor;\n\t\t\n\t\t// Check that we have tokens in existence (this should always be true), or\n\t\t// else you're gonna have a bad time.\n\t\tif (totalSupply > 0) {\n\t\t\t// Compute the bonus co-efficient for all existing holders and the buyer.\n\t\t\t// The buyer receives part of the distribution for each token bought in the\n\t\t\t// same way they would have if they bought each token individually.\n\t\t\tvar bonusCoEff =\n\t\t\t    (scaleFactor - (res + numEther) * numTokens * scaleFactor / (totalSupply + numTokens) / numEther)\n\t\t\t    * (uint)(crr_d) / (uint)(crr_d-crr_n);\n\t\t\t\t\n\t\t\t// The total reward to be distributed amongst the masses is the fee (in Ether)\n\t\t\t// multiplied by the bonus co-efficient.\n\t\t\tvar holderReward = fee * bonusCoEff;\n\t\t\t\n\t\t\tbuyerFee -= holderReward;\n\n\t\t\t// Fee is distributed to all existing token holders before the new tokens are purchased.\n\t\t\t// rewardPerShare is the amount gained per token thanks to this buy-in.\n\t\t\tvar rewardPerShare = holderReward / totalSupply;\n\t\t\t\n\t\t\t// The Ether value per token is increased proportionally.\n\t\t\tearningsPerToken += rewardPerShare;\n\t\t}\n\t\t\n\t\t// Add the numTokens which were just created to the total supply. We're a crypto central bank!\n\t\ttotalSupply = add(totalSupply, numTokens);\n\t\t\n\t\t// Assign the tokens to the balance of the buyer.\n\t\ttokenBalance[msg.sender] = add(tokenBalance[msg.sender], numTokens);\n\t\t\n\t\t// Update the payout array so that the buyer cannot claim dividends on previous purchases.\n\t\t// Also include the fee paid for entering the scheme.\n\t\t// First we compute how much was just paid out to the buyer...\n\t\tvar payoutDiff  = (int256) ((earningsPerToken * numTokens) - buyerFee);\n\t\t\n\t\t// Then we update the payouts array for the buyer with this amount...\n\t\tpayouts[msg.sender] += payoutDiff;\n\t\t\n\t\t// And then we finally add it to the variable tracking the total amount spent to maintain invariance.\n\t\ttotalPayouts    += payoutDiff;\n\t\t\n\t}"
+      },
+      {
+        "depth": 1,
+        "function_name": "withdrawOld",
+        "code": "function withdrawOld(address to) public {\n\t\t// Retrieve the dividends associated with the address the request came from.\n\t\tvar balance = dividends(msg.sender);\n\t\t\n\t\t// Update the payouts array, incrementing the request address by `balance`.\n\t\tpayouts[msg.sender] += (int256) (balance * scaleFactor);\n\t\t\n\t\t// Increase the total amount that's been paid out to maintain invariance.\n\t\ttotalPayouts += (int256) (balance * scaleFactor);\n\t\t\n\t\t// Send the dividends to the address that requested the withdraw.\n\t\tcontractBalance = sub(contractBalance, balance);\n\t\tto.transfer(balance);\t\t\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "getMeOutOfHere",
+        "code": "function getMeOutOfHere() public {\n\t\tsellMyTokens();\n        withdraw();\n\t}"
+      },
+      {
+        "depth": 2,
+        "function_name": "fallback",
+        "code": "function () payable public {\n\t\t// msg.value is the amount of Ether sent by the transaction.\n\t\tif (msg.value > 0) {\n\t\t\tfund();\n\t\t} else {\n\t\t\twithdrawOld(msg.sender);\n\t\t}\n\t}"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=dividends; operation=乘法; code=`earningsPerToken * tokenBalance[_owner]`; reason=可增长的每代币收益与由外部参数 _owner 索引的余额相乘，未见 SafeMath、运算前范围检查或编译器默认检查保护，其结果流向返回的分红金额",
+        "scope=dividends; operation=有符号减法; code=`(int256)(earningsPerToken * tokenBalance[_owner]) - payouts[_owner]`; reason=乘积转换后与可增长的 payouts 状态值进行未保护的有符号减法，结果经除法后作为函数返回金额"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

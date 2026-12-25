@@ -1,0 +1,47 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "enter",
+  "source_code": "function enter(){\n        uint fee = msg.value / 10;\n        collectedFees += fee;\n\t\tuint idx = participants.length;\n        participants.length++;\n        participants[idx].etherAddress = msg.sender;\n        participants[idx].amount = msg.value;\n      \tbalance += msg.value - fee;\n\t  \tuint txAmount = participants[payoutIdx].amount / 100 * 150;\n        if(balance >= txAmount){\n        \tif(!participants[payoutIdx].etherAddress.send(txAmount)) throw;\n            balance -= txAmount;\n            payoutIdx++;\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "Participant[] public participants;",
+      "uint public payoutIdx = 0;",
+      "uint public collectedFees = 0;",
+      "uint balance = 0;"
+    ],
+    "structs": [
+      "struct Participant {\n        address etherAddress;\n        uint amount;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function(){\n        enter();\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=加法复合赋值; code=`collectedFees += fee;`; reason=fee 源自 msg.value，未经完整 SafeMath、有效运算前范围检查或确定的 0.8+ 编译器检查即累加写入手续费状态",
+        "scope=enter; operation=加法和减法; code=`balance += msg.value - fee;`; reason=msg.value 及其派生的 fee 参与原始算术，结果写入余额状态，版本约束未保证 Solidity 0.8+ 默认检查且无完整显式保护",
+        "scope=enter; operation=乘法; code=`uint txAmount = participants[payoutIdx].amount / 100 * 150;`; reason=participants 中可增长且由此前 msg.value 写入的 amount 参与未保护乘法，计算结果随后用于支付金额",
+        "scope=enter; operation=转账金额; code=`if(!participants[payoutIdx].etherAddress.send(txAmount)) throw;`; reason=txAmount 作为 send 的转账金额到达关键资金转移位置",
+        "scope=enter; operation=减法复合赋值; code=`balance -= txAmount;`; reason=txAmount 参与未保护减法并写入余额状态；虽有余额比较，但比较后存在 send 外部调用，不能作为该减法的有效运算前保护"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,54 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "burn",
+  "source_code": "function burn(address _to, uint256 _value) public onlyOwner returns (bool) {\n        require(_value <= user[_to].balance);\n        user[_to].balance = user[_to].balance.sub(_value);\n        totalSupply = totalSupply.sub(_value);\n        Burn(_value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public totalSupply;",
+      "mapping(address => sUserInfo) user;",
+      "address public owner;"
+    ],
+    "structs": [
+      "struct sUserInfo {\n        uint256 balance;\n        bool lock;\n        mapping(address => uint256) allowed;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=valid_precondition_range_check; code=`require(_value <= user[_to].balance);`; reason=该前置检查以同一余额和同一减数约束后续余额减法，能够证明不会下溢",
+        "scope=burn; operation=valid_precondition_range_check; code=`user[_to].balance = user[_to].balance.sub(_value);`; reason=该余额减法位于对应范围检查之后，且相关操作数在两者之间未改变",
+        "scope=burn; operation=complete_safemath; code=`user[_to].balance = user[_to].balance.sub(_value);`; reason=该关键余额减法使用 SafeMath 风格的 sub 覆盖可能的下溢",
+        "scope=burn; operation=complete_safemath; code=`totalSupply = totalSupply.sub(_value);`; reason=该关键供应量减法使用 SafeMath 风格的 sub 覆盖可能的下溢"
+      ],
+      "subtypes": [
+        "complete_safemath",
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

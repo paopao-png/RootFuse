@@ -1,0 +1,1 @@
+The public constant function `showCertificate` reads the contract state variable `certificate` and returns it as a string. It takes no parameters, performs no arithmetic or external calls, and does not modify state or transfer assets. Its only security-relevant effect is exposing the stored certificate value to any caller through a read-only access path.

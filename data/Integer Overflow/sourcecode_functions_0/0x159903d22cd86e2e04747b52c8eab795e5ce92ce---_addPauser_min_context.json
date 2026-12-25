@@ -1,0 +1,61 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "_addPauser",
+  "source_code": "function _addPauser(address account) internal {\n    pausers.add(account);\n    emit PauserAdded(account);\n  }",
+  "min_context": {
+    "state_variables": [
+      "Roles.Role private pausers;"
+    ],
+    "structs": [
+      "struct Role {\n    mapping (address => bool) bearer;\n  }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using Roles for Roles.Role;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "add",
+        "code": "function add(Role storage role, address account) internal {\n    require(account != address(0));\n    require(!has(role, account));\n\n    role.bearer[account] = true;\n  }"
+      },
+      {
+        "depth": 2,
+        "function_name": "has",
+        "code": "function has(Role storage role, address account)\n    internal\n    view\n    returns (bool)\n  {\n    require(account != address(0));\n    return role.bearer[account];\n  }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "constructor",
+        "code": "constructor() internal {\n    _addPauser(msg.sender);\n  }"
+      },
+      {
+        "depth": 1,
+        "function_name": "addPauser",
+        "code": "function addPauser(address account) public onlyPauser {\n    _addPauser(account);\n  }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "Roles",
+        "function_name": "add",
+        "code": "function add(Role storage role, address account) internal {\n    require(account != address(0));\n    require(!has(role, account));\n\n    role.bearer[account] = true;\n  }"
+      },
+      {
+        "depth": 2,
+        "library_name": "Roles",
+        "function_name": "has",
+        "code": "function has(Role storage role, address account)\n    internal\n    view\n    returns (bool)\n  {\n    require(account != address(0));\n    return role.bearer[account];\n  }"
+      }
+    ]
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

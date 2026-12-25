@@ -1,0 +1,45 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "pay",
+  "source_code": "function pay(address recipient, uint donation) public payable {\n        require(donation < msg.value);\n        recipient.transfer(msg.value - donation);\n        donations += donation;\n        Payment(msg.sender, recipient, msg.value - donation, donation);\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public donations;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=pay; operation=复合加法; code=`donations += donation;`; reason=函数参数 donation 参与未受保护的加法，并将结果写入可增长的状态变量 donations。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=pay; operation=运算前范围检查; code=`require(donation < msg.value);`; reason=该检查在减法前约束 donation 小于 msg.value，足以保证后续以 msg.value 为被减数、donation 为减数的减法不会下溢。",
+        "scope=pay; operation=受保护减法; code=`recipient.transfer(msg.value - donation);`; reason=该转账金额减法使用与前置检查相同的操作数，且检查与运算之间没有改变相关操作数。",
+        "scope=pay; operation=受保护减法; code=`Payment(msg.sender, recipient, msg.value - donation, donation);`; reason=事件参数中的减法使用与前置检查相同的操作数，且检查与运算之间没有改变相关操作数。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

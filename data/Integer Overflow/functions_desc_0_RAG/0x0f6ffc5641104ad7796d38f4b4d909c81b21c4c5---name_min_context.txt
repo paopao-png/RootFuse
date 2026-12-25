@@ -1,0 +1,1 @@
+The `name` function is a public view accessor that uses the supplied `bytes32 node` only as a key into the `records` mapping and returns the `name` string stored in the selected `Record`. It performs no writes, value transfers, external calls, arithmetic, or authorization checks; any caller can read the stored name for any node, while contract state and assets remain unchanged.

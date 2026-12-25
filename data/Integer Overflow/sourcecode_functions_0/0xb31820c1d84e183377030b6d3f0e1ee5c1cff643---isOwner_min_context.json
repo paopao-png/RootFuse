@@ -1,0 +1,38 @@
+{
+  "solc_version": "^0.4.10",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "isOwner",
+  "source_code": "function isOwner() returns (bool) {\n        if (Owner == msg.sender) return true; return false;\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public Owner = msg.sender;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transferOwner",
+        "code": "function transferOwner(address _owner) public {\n        if (isOwner()) Owner = _owner;\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "clear",
+        "code": "function clear() public {\n        if (isOwner()) selfdestruct(Owner);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "withdraw",
+        "code": "function withdraw(uint amount) public {\n        if (isOwner() && now >= openDate) {\n            uint max = deposits[msg.sender];\n            if (amount <= max && max > 0) {\n                msg.sender.transfer(amount);\n            }\n        }\n    }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

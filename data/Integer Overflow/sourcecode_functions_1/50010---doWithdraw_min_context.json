@@ -1,0 +1,32 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "doWithdraw",
+  "source_code": "function doWithdraw(address from,  uint256 amount) internal {\n        require(amount <= 0.002 * 1000000000000000000);\n        from.call.value(amount)();\n        balances[from] = balances[from] - amount;\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) public balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=doWithdraw; operation=减法及关键余额状态写入; code=`balances[from] = balances[from] - amount;`; reason=函数参数 amount 参与余额减法并写入关键状态 balances[from]，此前仅限制 amount 的固定上限，未验证 amount 不大于 balances[from]，且减法前存在可能改变相关状态的外部调用，因此该减法未获完整保护。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

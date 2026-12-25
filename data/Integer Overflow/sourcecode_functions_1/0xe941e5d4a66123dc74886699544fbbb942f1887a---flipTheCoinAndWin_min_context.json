@@ -1,0 +1,48 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "flipTheCoinAndWin",
+  "source_code": "function flipTheCoinAndWin() {\n        var randomNumber = (uint(sha3(msg.gas)) + uint(coinsFlipped)) % 10;\n        FlippedCoin(msg.sender, msg.value, coinsFlipped++);\n        if(msg.value > 42000000000000000){\n            msg.sender.send(msg.value - 100000);\n            won++;\n            return;\n        }\n        if(randomNumber < 4) {\n            msg.sender.send(2 * (msg.value - 100000));\n            won++;\n            return;\n        }\n        lost++;\n    }",
+  "min_context": {
+    "state_variables": [
+      "int public coinsFlipped = 422;",
+      "int public won = 253;",
+      "int public lost = 169;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=flipTheCoinAndWin; operation=加法与取模; code=`var randomNumber = (uint(sha3(msg.gas)) + uint(coinsFlipped)) % 10;`; reason=msg.gas 和可增长的状态变量 coinsFlipped 经未经保护的整数加法后参与随机数计算，该结果直接控制后续支付分支的关键条件",
+        "scope=flipTheCoinAndWin; operation=乘法与减法; code=`msg.sender.send(2 * (msg.value - 100000));`; reason=外部输入 msg.value 参与未经完整保护的减法和乘法，计算结果直接作为向调用者发送的金额",
+        "scope=flipTheCoinAndWin; operation=自增; code=`FlippedCoin(msg.sender, msg.value, coinsFlipped++);`; reason=可增长状态变量 coinsFlipped 在未经保护的自增后写回状态，且该状态参与后续随机数及支付分支控制"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=flipTheCoinAndWin; operation=前置范围检查; code=`if(msg.value > 42000000000000000){`; reason=该条件在目标减法之前约束同一操作数 msg.value，严格大于 42000000000000000 因而必然不小于 100000",
+        "scope=flipTheCoinAndWin; operation=被保护的减法; code=`msg.sender.send(msg.value - 100000);`; reason=该减法使用受前置条件约束的同一 msg.value，检查与运算之间不存在对 msg.value 的修改"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

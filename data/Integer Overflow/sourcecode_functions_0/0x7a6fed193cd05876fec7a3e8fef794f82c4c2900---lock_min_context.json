@@ -1,0 +1,57 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "lock",
+  "source_code": "function lock() public onlyOwner returns (bool){\n  \trequire(!isLocked);\n  \trequire(tokenBalance() > 0);\n  \tstart_time = now;\n  \tend_time = start_time.add(fifty_two_weeks);\n  \tisLocked = true;\n  }",
+  "min_context": {
+    "state_variables": [
+      "token token_reward;",
+      "bool public isLocked = false;",
+      "uint256 public start_time;",
+      "uint256 public end_time;",
+      "uint256 public fifty_two_weeks = 30326400;",
+      "address public owner;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner() {\n    require(msg.sender == owner);\n    _;\n  }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "tokenBalance",
+        "code": "function tokenBalance() constant public returns (uint256){\n    return token_reward.balanceOf(this);\n  }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=lock; operation=complete_safemath; code=`end_time = start_time.add(fifty_two_weeks);`; reason=时间戳状态变量与可配置的持续时间通过 SafeMath 风格的 add 完成加法，库实现对加法回绕进行了断言检查，结果写入 end_time"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

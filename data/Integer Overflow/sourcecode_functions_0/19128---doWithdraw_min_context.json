@@ -1,0 +1,36 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "doWithdraw",
+  "source_code": "function doWithdraw(address from,  uint256 amount) internal {\n        require(balances[from] >= amount);\n        balances[from] = balances[from] - amount;\n        from.call.value(amount)();\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) public balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=doWithdraw; operation=前置范围检查; code=`require(balances[from] >= amount);`; reason=该检查在减法前约束同一余额被减数不小于同一减数 amount，可防止该次下溢",
+        "scope=doWithdraw; operation=受保护的减法; code=`balances[from] = balances[from] - amount;`; reason=该减法使用的 balances[from] 和 amount 与前置检查一致，且检查后至运算前相关操作数未改变"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,75 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transfer",
+  "source_code": "function transfer(address receiver, uint amount) internal {\n        if (amount > 0) {\n            if (receiver != owner) { totalPaid = totalPaid.add(amount); }\n            user[receiver].paid = user[receiver].paid.add(amount);\n            if (amount > address(this).balance) {\n                selfdestruct(receiver);\n            } else {\n                receiver.transfer(amount);\n            }\n        }\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public owner = msg.sender;",
+      "uint public totalPaid = 0;",
+      "mapping (address => User) internal user;"
+    ],
+    "structs": [
+      "struct User\n    {\n        uint balance;\n        uint paid;\n        uint timestamp;\n        uint countReferrals;\n        uint earnOnReferrals;\n        address referrer;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "register",
+        "code": "function register() internal withDeposit {\n\n        if (user[msg.sender].balance == 0) {\n\n            user[msg.sender].timestamp = now;\n            countInvestors++;\n\n            address referrer = bytesToAddress(msg.data);\n\n            if (user[referrer].balance > 0 && referrer != msg.sender) {\n                user[msg.sender].referrer = referrer;\n                user[referrer].countReferrals++;\n                transfer(msg.sender, msg.value.mul(bonusReferral).div(100));\n            }\n        }\n\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "sendFee",
+        "code": "function sendFee() internal withDeposit {\n        transfer(owner, msg.value.mul(fee).div(100));\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "sendReferrer",
+        "code": "function sendReferrer() internal withDeposit {\n\n        if (msg.value >= minimalDepositForBonusReferrer) {\n            address referrer = user[msg.sender].referrer;\n            if (user[referrer].balance > 0) {\n                uint amountReferrer = msg.value.mul(bonusReferrer).div(100);\n                user[referrer].earnOnReferrals = user[referrer].earnOnReferrals.add(amountReferrer);\n                transfer(referrer, amountReferrer);\n            }\n        }\n\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "sendPayment",
+        "code": "function sendPayment() internal {\n\n        if (user[msg.sender].balance > 0) {\n            transfer(msg.sender, getAvailableBalance(msg.sender));\n            user[msg.sender].timestamp = now;\n        }\n\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fallback",
+        "code": "function() public payable {\n\n        if (msg.sender == owner) { return; }\n\n        register();\n        sendFee();\n        sendReferrer();\n        sendPayment();\n        updateInvestBalance();\n    }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        c = _a + _b;\n        assert(c >= _a);\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=complete_safemath; code=`totalPaid = totalPaid.add(amount);`; reason=totalPaid 与参数 amount 的加法通过 SafeMath 的 add 完整执行，并将受保护结果写入累计支付状态。",
+        "scope=transfer; operation=complete_safemath; code=`user[receiver].paid = user[receiver].paid.add(amount);`; reason=用户 paid 状态与参数 amount 的加法通过 SafeMath 的 add 完整执行，并将受保护结果写入用户状态。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

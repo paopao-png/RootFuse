@@ -1,0 +1,22 @@
+{
+  "solc_version": "0.4.6",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "balanceOf",
+  "source_code": "function balanceOf(address _owner) public view returns (uint256 balance) {\n        return ownerAtomsCount[_owner];\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) public ownerAtomsCount;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

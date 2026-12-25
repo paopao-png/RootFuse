@@ -1,0 +1,67 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "enter",
+  "source_code": "function enter() {\n    if (msg.value < 1/100 ether) {\n        msg.sender.send(msg.value);\n        return;\n    }\n\t\tuint amount;\n\t\tif (msg.value > 5 ether) {\n\t\t\tmsg.sender.send(msg.value - 5 ether);\n\t\t\tamount = 5 ether;\n    }\n\t\telse {\n\t\t\tamount = msg.value;\n\t\t}\n    uint idx = persons.length;\n    persons.length += 1;\n    persons[idx].etherAddress = msg.sender;\n    persons[idx].amount = amount;\n    balance += amount;\n    while (balance > persons[payoutIdx].amount / 100 * 200) {\n      uint transactionAmount = persons[payoutIdx].amount / 100 * 200;\n      persons[payoutIdx].etherAddress.send(transactionAmount);\n      balance -= transactionAmount;\n      payoutIdx += 1;\n    }\n  }",
+  "min_context": {
+    "state_variables": [
+      "Person[] public persons;",
+      "uint public payoutIdx = 0;",
+      "uint public balance = 0;"
+    ],
+    "structs": [
+      "struct Person {\n      address etherAddress;\n      uint amount;\n  }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() {\n    enter();\n  }"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=数组长度加法; code=`persons.length += 1;`; reason=可增长的状态数组长度参与未受保护的加法，并将结果写回关键的状态数组长度",
+        "scope=enter; operation=余额加法; code=`balance += amount;`; reason=由msg.value派生的amount与可增长状态balance进行未受保护加法，结果写入余额状态",
+        "scope=enter; operation=乘法金额计算; code=`uint transactionAmount = persons[payoutIdx].amount / 100 * 200;`; reason=可增长状态中的金额参与未受保护乘法，计算结果随后用作转账金额",
+        "scope=enter; operation=转账金额; code=`persons[payoutIdx].etherAddress.send(transactionAmount);`; reason=transactionAmount由未受保护的状态金额乘法计算而来，并到达转账金额位置",
+        "scope=enter; operation=余额减法; code=`balance -= transactionAmount;`; reason=可增长状态balance参与未受保护减法并写回余额状态，且此前存在外部send调用，不能将循环条件确认为该减法的有效前置保护",
+        "scope=enter; operation=索引加法; code=`payoutIdx += 1;`; reason=可增长状态payoutIdx参与未受保护加法并写回用于后续付款对象索引的关键状态"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=循环边界乘法比较; code=`while (balance > persons[payoutIdx].amount / 100 * 200) {`; reason=未受保护的除法与乘法表达式直接出现在while比较条件中，状态金额的计算结果可能回绕并影响循环边界判断"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=enter; operation=减法前置检查; code=`if (msg.value > 5 ether) {`; reason=该条件在减法执行前约束同一被减数msg.value严格大于5 ether，足以避免减法下溢",
+        "scope=enter; operation=被保护的减法; code=`msg.sender.send(msg.value - 5 ether);`; reason=msg.value减去5 ether受到此前同一操作数的有效范围检查保护"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

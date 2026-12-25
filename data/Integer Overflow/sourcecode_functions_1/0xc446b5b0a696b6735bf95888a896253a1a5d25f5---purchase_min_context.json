@@ -1,0 +1,96 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "purchase",
+  "source_code": "function purchase() public payable isStarted {\n    uint256 purchaseMin = SafeMath.mul(msg.value, 20);\n    uint256 purchaseMax = SafeMath.mul(msg.value, 2);\n    require(purchaseMin >= jackpotBalance);\n    require(purchaseMax <= jackpotBalance);\n    uint256 valueAfterTax = SafeMath.div(SafeMath.mul(msg.value, 95), 100);\n    uint256 potFee = SafeMath.sub(msg.value, valueAfterTax);\n    jackpotBalance += potFee;\n    jackpotLastQualified = msg.sender;\n    lastAction = now;\n    uint256 valueMultiplied = SafeMath.mul(msg.value, 2);\n    contractTotalInvested += msg.value;\n    totalInvested[msg.sender] += msg.value;\n    while (index < buyIns.length && valueAfterTax > 0) {\n      BuyIn storage buyIn = buyIns[index];\n      if (valueAfterTax < buyIn.value) {\n        buyIn.owner.transfer(valueAfterTax);\n        totalPaidOut[buyIn.owner] += valueAfterTax;\n        totalValue[buyIn.owner] -= valueAfterTax;\n        buyIn.value -= valueAfterTax;\n        valueAfterTax = 0;\n      } else {\n        buyIn.owner.transfer(buyIn.value);\n        totalPaidOut[buyIn.owner] += buyIn.value;\n        totalValue[buyIn.owner] -= buyIn.value;\n        valueAfterTax -= buyIn.value;\n        buyIn.value = 0;\n        index++;\n      }\n    }\n    if (valueAfterTax > 0) {\n      msg.sender.transfer(valueAfterTax);\n      valueMultiplied -= valueAfterTax;\n      totalPaidOut[msg.sender] += valueAfterTax;\n    }\n    totalValue[msg.sender] += valueMultiplied;\n    buyIns.push(BuyIn({\n      value: valueMultiplied,\n      owner: msg.sender\n    }));\n  }",
+  "min_context": {
+    "state_variables": [
+      "BuyIn[] public buyIns;",
+      "uint256 public index;",
+      "uint256 public contractTotalInvested;",
+      "uint256 public jackpotBalance;",
+      "address public jackpotLastQualified;",
+      "uint256 public lastAction;",
+      "uint256 public gameStartTime;",
+      "mapping (address => uint256) public totalInvested;",
+      "mapping (address => uint256) public totalValue;",
+      "mapping (address => uint256) public totalPaidOut;"
+    ],
+    "structs": [
+      "struct BuyIn {\n    uint256 value;\n    address owner;\n  }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier isStarted() {\n      require(now >= gameStartTime);\n      _;\n  }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function () public payable {\n    if(msg.value > 0) {\n      purchase();\n    } else {\n      claim();\n    }\n  }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "div",
+        "code": "function div(uint256 a, uint256 b) internal pure returns (uint256) {\n    // assert(b > 0); // Solidity automatically throws when dividing by 0\n    uint256 c = a / b;\n    // assert(a == b * c + a % b); // There is no case in which this doesn't hold\n    return c;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=purchase; operation=加法状态写入; code=`jackpotBalance += potFee;`; reason=potFee由msg.value参与计算得出，未经SafeMath保护的加法直接写入奖金池余额状态",
+        "scope=purchase; operation=加法状态写入; code=`contractTotalInvested += msg.value;`; reason=msg.value为外部输入，未经保护的加法直接写入累计投资金额状态",
+        "scope=purchase; operation=加法状态写入; code=`totalInvested[msg.sender] += msg.value;`; reason=msg.value为外部输入，未经保护的加法直接写入用户累计投资金额状态",
+        "scope=purchase; operation=加法状态写入; code=`totalPaidOut[buyIn.owner] += valueAfterTax;`; reason=valueAfterTax由msg.value计算且用于支付，未经保护的加法直接写入累计支付金额状态",
+        "scope=purchase; operation=减法状态写入; code=`totalValue[buyIn.owner] -= valueAfterTax;`; reason=valueAfterTax由msg.value计算，未经保护的减法直接写入用户金额状态，前面的分支条件未约束totalValue[buyIn.owner]",
+        "scope=purchase; operation=减法状态写入; code=`buyIn.value -= valueAfterTax;`; reason=valueAfterTax由msg.value计算，未经保护的减法直接写入买入记录金额状态",
+        "scope=purchase; operation=减法金额计算; code=`valueAfterTax -= buyIn.value;`; reason=未经保护的减法修改后续退款金额，且该运算前存在transfer调用，不能将分支条件视为对该减法持续有效的运算前保护",
+        "scope=purchase; operation=减法金额计算; code=`valueMultiplied -= valueAfterTax;`; reason=valueMultiplied和valueAfterTax均由msg.value派生，未经保护的减法结果用于后续用户金额状态写入",
+        "scope=purchase; operation=加法状态写入; code=`totalPaidOut[msg.sender] += valueAfterTax;`; reason=valueAfterTax由msg.value计算并用于退款，未经保护的加法直接写入累计支付金额状态",
+        "scope=purchase; operation=加法状态写入; code=`totalValue[msg.sender] += valueMultiplied;`; reason=valueMultiplied由msg.value计算，未经保护的加法直接写入用户金额状态"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=purchase; operation=complete_safemath; code=`uint256 purchaseMin = SafeMath.mul(msg.value, 20);`; reason=msg.value参与的乘法通过SafeMath.mul执行，覆盖该表达式中可能溢出的算术节点",
+        "scope=purchase; operation=complete_safemath; code=`uint256 purchaseMax = SafeMath.mul(msg.value, 2);`; reason=msg.value参与的乘法通过SafeMath.mul执行，覆盖该表达式中可能溢出的算术节点",
+        "scope=purchase; operation=complete_safemath; code=`uint256 valueAfterTax = SafeMath.div(SafeMath.mul(msg.value, 95), 100);`; reason=嵌套表达式中的乘法使用SafeMath.mul，除法使用SafeMath.div，表达式中的算术节点均采用SafeMath调用",
+        "scope=purchase; operation=complete_safemath; code=`uint256 potFee = SafeMath.sub(msg.value, valueAfterTax);`; reason=msg.value与valueAfterTax之间的减法通过SafeMath.sub执行，完整保护该减法",
+        "scope=purchase; operation=complete_safemath; code=`uint256 valueMultiplied = SafeMath.mul(msg.value, 2);`; reason=msg.value参与的乘法通过SafeMath.mul执行，覆盖该表达式中可能溢出的算术节点"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

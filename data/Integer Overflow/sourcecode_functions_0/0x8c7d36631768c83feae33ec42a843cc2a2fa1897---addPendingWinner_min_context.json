@@ -1,0 +1,58 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "addPendingWinner",
+  "source_code": "function addPendingWinner(address winner, uint amount) internal {\n        pendingPayments[winner] = pendingPayments[winner].add(amount);\n        totalPendingPayments = totalPendingPayments.add(amount);\n        pendingWinners.push(winner);\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint) public pendingPayments;",
+      "address[] public pendingWinners;",
+      "uint public totalPendingPayments;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "transferJackpot",
+        "code": "function transferJackpot(address winner, uint jackpot) internal returns(uint) {\n    // We explicitly do not use transfer here because if the \n    // the call fails, the oraclize contract will not retry.\n    bool sendSuccessful = winner.send(jackpot);\n    if (!sendSuccessful) {\n      addPendingWinner(winner, jackpot);\n    }\n\n    return jackpot;\n  }"
+      },
+      {
+        "depth": 2,
+        "function_name": "winnerSelected",
+        "code": "function winnerSelected(uint randomNumber) internal {\n    TicketHolder memory winner = getWinningTicketHolder(randomNumber);\n    uint jackpot = getAbsoluteJackpot();\n    Jackpot memory jackpotTotals = getJackpotTotals(jackpot);\n\n    WinnerSelected(winner.purchaser, gameId, jackpotTotals.winnerTotal, now);    \n    transferJackpot(winner.purchaser, jackpotTotals.winnerTotal);\n    transferCascades(jackpotTotals.absoluteTotal);\n    resetRaffle();\n  }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=addPendingWinner; operation=complete_safemath; code=`pendingPayments[winner] = pendingPayments[winner].add(amount);`; reason=对待写入待支付余额的加法使用了 SafeMath 风格的 add，且该表达式中可能溢出的加法节点由 add 覆盖",
+        "scope=addPendingWinner; operation=complete_safemath; code=`totalPendingPayments = totalPendingPayments.add(amount);`; reason=对待写入总待支付金额的加法使用了 SafeMath 风格的 add，且该表达式中可能溢出的加法节点由 add 覆盖"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

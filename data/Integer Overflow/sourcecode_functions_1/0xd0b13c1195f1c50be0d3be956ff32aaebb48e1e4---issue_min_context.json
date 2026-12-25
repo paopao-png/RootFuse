@@ -1,0 +1,38 @@
+{
+  "solc_version": "^0.4.16",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "issue",
+  "source_code": "function issue(address _recipient, uint256 _value) onlyICO returns (bool success) {\n        require(_value >= 0);\n        balances[_recipient] += _value;\n        totalSupply += _value;\n        Transfer(0, owner, _value);\n        Transfer(owner, _recipient, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public owner;",
+      "address public ico;",
+      "mapping (address => uint256) balances;",
+      "uint256 public totalSupply;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyICO() {\n        \n        require(msg.sender == ico);\n        _;\n    }"
+    ],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=issue; operation=加法复合赋值; code=`balances[_recipient] += _value;`; reason=函数参数_value与可增长的余额状态参与未受完整保护的加法，结果写入余额关键状态",
+        "scope=issue; operation=加法复合赋值; code=`totalSupply += _value;`; reason=函数参数_value与可增长的totalSupply状态参与未受完整保护的加法，结果写入供应量关键状态"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

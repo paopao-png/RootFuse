@@ -1,0 +1,49 @@
+{
+  "solc_version": "^0.4.17",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _to, uint256 _value) public returns (bool success) {\n        require(\n            _value > 0\n            && balanceOf[msg.sender] >= _value\n        );\n        totalSupply = totalSupply.sub(_value);\n        totalAvailable = totalAvailable.sub(_value);\n        balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n        ERC20(tokenAddress).transfer(_to, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public totalSupply;",
+      "uint256 public totalAvailable;",
+      "address public tokenAddress;",
+      "mapping ( address => uint256 ) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint a, uint b) internal pure returns (uint c) {\n        require(b <= a);\n        c = a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=complete_safemath; code=`totalSupply = totalSupply.sub(_value);`; reason=对关键供应量状态执行的减法通过 SafeMath 的 sub 完整覆盖，可在减数大于被减数时回退。",
+        "scope=transfer; operation=complete_safemath; code=`totalAvailable = totalAvailable.sub(_value);`; reason=对关键可用总量状态执行的减法通过 SafeMath 的 sub 完整覆盖，可在下溢时回退。",
+        "scope=transfer; operation=complete_safemath; code=`balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);`; reason=对发送方余额状态执行的减法通过 SafeMath 的 sub 完整覆盖，可在下溢时回退。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

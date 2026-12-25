@@ -1,0 +1,52 @@
+{
+  "solc_version": "^0.4.19",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transfer",
+  "source_code": "function transfer(address _to, uint _value) returns (bool) {\n        if (balances[msg.sender] >= _value && balances[_to] + _value >= balances[_to]) {\n            balances[msg.sender] -= _value;\n            balances[_to] += _value;\n            Transfer(msg.sender, _to, _value);\n            return true;\n        } else { return false; }\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "overflowable_boundary_check",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=加法; code=`balances[_to] + _value >= balances[_to]`; reason=外部参数_value与可增长余额balances[_to]进行未受完整SafeMath或有效运算前范围检查保护的原始加法，结果用于控制余额更新这一关键条件"
+      ]
+    },
+    {
+      "pattern": "overflowable_boundary_check",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=边界条件中的原始加法; code=`if (balances[msg.sender] >= _value && balances[_to] + _value >= balances[_to]) {`; reason=原始加法balances[_to] + _value直接语法上位于if比较条件中，比较依赖可能已经回绕的计算结果"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transfer; operation=减法前置检查; code=`balances[msg.sender] >= _value`; reason=在对应减法执行前检查同一余额balances[msg.sender]不小于减数_value",
+        "scope=transfer; operation=受保护的减法; code=`balances[msg.sender] -= _value;`; reason=前置检查约束同一被减数和减数，且两者之间没有改变相关余额或_value的操作，可防止该减法下溢"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

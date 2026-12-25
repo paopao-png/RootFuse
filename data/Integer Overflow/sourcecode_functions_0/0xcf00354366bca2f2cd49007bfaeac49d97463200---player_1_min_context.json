@@ -1,0 +1,24 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "player_1",
+  "source_code": "function player_1(uint game_num) constant returns (address) {\n    return games[game_num].players[1];\n  }",
+  "min_context": {
+    "state_variables": [
+      "Game[] public games;"
+    ],
+    "structs": [
+      "struct Game {\n      mapping(uint8 => mapping(uint8 => uint8)) board;\n      uint8[] move_history;\n      address[3] players;\n      // 0 means game did not start yet\n      uint8 turn;\n      // Either 1 or 2. 0 means not finished\n      uint8 winner;\n      // true if players agreed to a draw\n      uint time_per_move;\n      // if move is not made by this time, opponent can claim victory\n      uint deadline;\n      // amount player 1 put in\n      uint player_1_stake;\n      // amount player 2 must send to join\n      uint player_2_stake;\n  }"
+    ],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

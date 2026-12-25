@@ -1,0 +1,32 @@
+{
+  "solc_version": "^0.4.23",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "underflowtostate",
+  "source_code": "function underflowtostate(uint256 input) public {\n        count -= input;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint public count = 1;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=underflowtostate; operation=减法复合赋值; code=`count -= input;`; reason=函数参数 input 参与未受保护的整数减法，结果写入可增长的状态变量 count；^0.4.23 不保证 Solidity 0.8+ 默认检查，源码中也无 SafeMath 或运算前范围检查。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

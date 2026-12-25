@@ -1,0 +1,45 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "ComputeVestSpend",
+  "source_code": "function ComputeVestSpend(address target) public returns (uint256) {\n      uint256 vestingDays = uint256(mVestingDays[target]);\n      uint256 vestingProgress = uint256(block.timestamp).sub(uint256(mVestingBegins[target]));\n      if (vestingProgress > vestingDays) {\n          vestingProgress = vestingDays;\n      }\n      return 0;\n  }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => uint256) public mVestingDays;",
+      "mapping(address => uint256) public mVestingBegins;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=ComputeVestSpend; operation=complete_safemath; code=`uint256 vestingProgress = uint256(block.timestamp).sub(uint256(mVestingBegins[target]));`; reason=时间戳与状态映射值之间的减法通过 SafeMath 的 sub 执行，库实现会断言减数不大于被减数，完整保护该减法下溢"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

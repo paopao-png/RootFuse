@@ -1,0 +1,1 @@
+The external constant balanceOf function reads the balances mapping at the supplied owner address and returns the stored uint256 value. It performs no arithmetic, transfers, approvals, or state writes, so the result depends only on the current mapping entry for _owner and the call does not modify balances or other contract state.

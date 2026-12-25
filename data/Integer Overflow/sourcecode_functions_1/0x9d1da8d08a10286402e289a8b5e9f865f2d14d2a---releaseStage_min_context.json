@@ -1,0 +1,79 @@
+{
+  "solc_version": "^0.4.11",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "releaseStage",
+  "source_code": "function releaseStage (uint256 amount, StageRelease storage stageRelease, bool isRaw) internal returns (uint256) {\n      if(stageRelease.rawTokens>0) {\n        int256 remain=int256(stageRelease.rawTokens - amount);\n        if(remain<0)\n          amount=stageRelease.rawTokens;\n        stageRelease.rawTokens=stageRelease.rawTokens.sub(amount);\n        mintToken(owner, amount, isRaw);\n        return amount;\n      }\n      return 0;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 public constant maxSupply  = 86000000*10**uint256(decimals);",
+      "Supplies supplies;",
+      "mapping(address => Account) accounts;",
+      "address public owner;"
+    ],
+    "structs": [
+      "struct Supplies {\n        // uint128's max value is about 3e38.\n        // it's enough to present amount of tokens\n        uint256 total;\n        uint256 rawTokens;\n    }",
+      "struct StageRelease {\n      Stage stage;\n      uint256 rawTokens;\n      uint256 dateRelease;\n    }",
+      "struct Account {\n      uint256 balances;\n      uint256 rawTokens;\n      uint32 lastMintedTimestamp;\n    }"
+    ],
+    "enums": [],
+    "modifiers": [
+      "modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }"
+    ],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "mintToken",
+        "code": "function mintToken(address _owner, uint256 _amount, bool _isRaw) onlyOwner internal {\n      require(_amount.add(supplies.total)<=maxSupply);\n      if (_isRaw) {\n        accounts[_owner].rawTokens=_amount.add(accounts[_owner].rawTokens);\n        supplies.rawTokens=_amount.add(supplies.rawTokens);\n      } else {\n        accounts[_owner].balances=_amount.add(accounts[_owner].balances);\n      }\n      supplies.total=_amount.add(supplies.total);\n      Transfer(0, _owner, _amount);\n    }"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "release",
+        "code": "function release(uint256 amount, bool isRaw) onlyOwner public returns (uint256) {\n      uint256 amountSum=0;\n\n      if(stage()==Stage.NotCreated) {\n        throw;\n      }\n\n      if(stage()==Stage.ICO) {\n        releaseStage(amount, stageICO, isRaw);\n        amountSum=amountSum.add(amount);\n        return amountSum;\n      }\n\n      if(stage()==Stage.IT) {\n        releaseStage(amount, stageIT, isRaw);\n        amountSum=amountSum.add(amount);\n        return amountSum;\n      }\n\n      if(stage()==Stage.Marketing) {\n        releaseStage(amount, stageMarketing, isRaw);\n        amountSum=amountSum.add(amount);\n        return amountSum;\n      }\n\n      if(stage()==Stage.Eco) {\n        releaseStage(amount, stageEco, isRaw);\n        amountSum=amountSum.add(amount);\n        return amountSum;\n      }\n\n      if(stage()==Stage.MgmtSystem) {\n        releaseStage(amount, stageMgmtSystem, isRaw);\n        amountSum=amountSum.add(amount);\n        return amountSum;\n      }\n      \n      if(stage()==Stage.Admin ) {\n        releaseStage(amount, stageAdmin, isRaw);\n        amountSum=amountSum.add(amount);\n        return amountSum;\n      }\n      \n      if(stage()==Stage.Finalized) {\n        owner=0;\n        return 0;\n      }\n      return amountSum;\n    }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b) internal constant returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }"
+      }
+    ]
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=releaseStage; operation=减法及窄化转换; code=`int256 remain=int256(stageRelease.rawTokens - amount);`; reason=可增长的阶段代币状态与函数参数进行未经保护的uint256减法，随后转换为int256并用于决定释放数量的关键条件，结果可影响铸币金额和代币状态"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=releaseStage; operation=SafeMath安全减法; code=`stageRelease.rawTokens=stageRelease.rawTokens.sub(amount);`; reason=对阶段代币余额的关键状态减法通过SafeMath的sub执行，该运算节点受到完整显式保护"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

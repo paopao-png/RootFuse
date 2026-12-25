@@ -1,0 +1,37 @@
+{
+  "solc_version": "^0.4.13",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "migrate",
+  "source_code": "function migrate() external {\n        require(migrationAgent != 0);\n        uint value = balances[msg.sender];\n        balances[msg.sender] -= value;\n        totalSupply -= value;\n        MigrationAgent(migrationAgent).migrateFrom(msg.sender, value);\n    }",
+  "min_context": {
+    "state_variables": [
+      "address public migrationAgent;",
+      "uint256 public totalSupply;",
+      "mapping(address => uint256) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for uint256;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=migrate; operation=减法状态写入; code=`balances[msg.sender] -= value;`; reason=可增长的余额状态参与原始减法并写回余额状态，未使用SafeMath且目标函数中不存在对此减法的运算前范围检查",
+        "scope=migrate; operation=减法状态写入; code=`totalSupply -= value;`; reason=由余额状态取得的value参与原始减法并写入关键供应量状态，未使用SafeMath且没有value不超过totalSupply的运算前范围检查"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

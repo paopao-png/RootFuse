@@ -1,0 +1,130 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "endRound",
+  "source_code": "function endRound(F3Ddatasets.EventReturns memory _eventData_)\n        private\n        returns (F3Ddatasets.EventReturns)\n    {\n        uint256 _rID = rID_;\n        uint256 _winPID = round_[_rID].plyr;\n        uint256 _winTID = round_[_rID].team;\n        uint256 _pot = round_[_rID].pot;\n        uint256 _win = (_pot.mul(48)) / 100;\n        uint256 _com = (_pot / 50);\n        uint256 _gen = (_pot.mul(potSplit_[_winTID].gen)) / 100;\n        uint256 _p3d = (_pot.mul(potSplit_[_winTID].p3d)) / 100;\n        uint256 _res = (((_pot.sub(_win)).sub(_com)).sub(_gen)).sub(_p3d);\n        uint256 _ppt = (_gen.mul(1000000000000000000)) / (round_[_rID].keys);\n        uint256 _dust = _gen.sub((_ppt.mul(round_[_rID].keys)) / 1000000000000000000);\n        if (_dust > 0)\n        {\n            _gen = _gen.sub(_dust);\n            _res = _res.add(_dust);\n        }\n        plyr_[_winPID].win = _win.add(plyr_[_winPID].win);\n        _com = _com.add(_p3d.sub(_p3d / 2));\n        admin.transfer(_com);\n        _res = _res.add(_p3d / 2);\n        round_[_rID].mask = _ppt.add(round_[_rID].mask);\n        _eventData_.compressedData = _eventData_.compressedData + (round_[_rID].end * 1000000);\n        _eventData_.compressedIDs = _eventData_.compressedIDs + (_winPID * 100000000000000000000000000) + (_winTID * 100000000000000000);\n        _eventData_.winnerAddr = plyr_[_winPID].addr;\n        _eventData_.winnerName = plyr_[_winPID].name;\n        _eventData_.amountWon = _win;\n        _eventData_.genAmount = _gen;\n        _eventData_.P3DAmount = _p3d;\n        _eventData_.newPot = _res;\n        rID_++;\n        _rID++;\n        round_[_rID].strt = now;\n        round_[_rID].end = now.add(rndInit_).add(rndGap_);\n        round_[_rID].pot = _res;\n        return(_eventData_);\n    }",
+  "min_context": {
+    "state_variables": [
+      "address private admin = 0x449a12CCb1dEfabCEd939b8EB791A4Ae037F5c28;",
+      "string constant public name = \"NOPONZI\";",
+      "uint256 private rndGap_ = 2 minutes;",
+      "uint256 constant private rndInit_ = 1 hours;",
+      "uint256 public rID_;",
+      "mapping (uint256 => F3Ddatasets.Player) public plyr_;",
+      "mapping (uint256 => F3Ddatasets.Round) public round_;",
+      "mapping (uint256 => F3Ddatasets.PotSplit) public potSplit_;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [
+      "using SafeMath for *;"
+    ],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "withdraw",
+        "code": "function withdraw()\n        isActivated()\n        isHuman()\n        public\n    {\n        // setup local rID\n        uint256 _rID = rID_;\n\n        // grab time\n        uint256 _now = now;\n\n        // fetch player ID\n        uint256 _pID = pIDxAddr_[msg.sender];\n\n        // setup temp var for player eth\n        uint256 _eth;\n\n        // check to see if round has ended and no one has run round end yet\n        if (_now > round_[_rID].end && round_[_rID].ended == false && round_[_rID].plyr != 0)\n        {\n            // set up our tx event data\n            F3Ddatasets.EventReturns memory _eventData_;\n\n            // end the round (distributes pot)\n\t\t\tround_[_rID].ended = true;\n            _eventData_ = endRound(_eventData_);\n\n\t\t\t// get their earnings\n            _eth = withdrawEarnings(_pID);\n\n            // gib moni\n            if (_eth > 0)\n                plyr_[_pID].addr.transfer(_eth);\n\n            // build event data\n            _eventData_.compressedData = _eventData_.compressedData + (_now * 1000000000000000000);\n            _eventData_.compressedIDs = _eventData_.compressedIDs + _pID;\n\n            // fire withdraw and distribute event\n            emit F3Devents.onWithdrawAndDistribute\n            (\n                msg.sender,\n                plyr_[_pID].name,\n                _eth,\n                _eventData_.compressedData,\n                _eventData_.compressedIDs,\n                _eventData_.winnerAddr,\n                _eventData_.winnerName,\n                _eventData_.amountWon,\n                _eventData_.newPot,\n                _eventData_.P3DAmount,\n                _eventData_.genAmount\n            );\n\n        // in any other situation\n        } else {\n            // get their earnings\n            _eth = withdrawEarnings(_pID);\n\n            // gib moni\n            if (_eth > 0)\n                plyr_[_pID].addr.transfer(_eth);\n\n            // fire withdraw event\n            emit F3Devents.onWithdraw(_pID, msg.sender, plyr_[_pID].name, _eth, _now);\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "buyCore",
+        "code": "function buyCore(uint256 _pID, uint256 _affID, uint256 _team, F3Ddatasets.EventReturns memory _eventData_)\n        private\n    {\n        // setup local rID\n        uint256 _rID = rID_;\n\n        // grab time\n        uint256 _now = now;\n\n        // if round is active\n        if (_now > round_[_rID].strt + rndGap_ && (_now <= round_[_rID].end || (_now > round_[_rID].end && round_[_rID].plyr == 0)))\n        {\n            // call core\n            core(_rID, _pID, msg.value, _affID, _team, _eventData_);\n\n        // if round is not active\n        } else {\n            // check to see if end round needs to be ran\n            if (_now > round_[_rID].end && round_[_rID].ended == false)\n            {\n                // end the round (distributes pot) & start new round\n\t\t\t    round_[_rID].ended = true;\n                _eventData_ = endRound(_eventData_);\n\n                // build event data\n                _eventData_.compressedData = _eventData_.compressedData + (_now * 1000000000000000000);\n                _eventData_.compressedIDs = _eventData_.compressedIDs + _pID;\n\n                // fire buy and distribute event\n                emit F3Devents.onBuyAndDistribute\n                (\n                    msg.sender,\n                    plyr_[_pID].name,\n                    msg.value,\n                    _eventData_.compressedData,\n                    _eventData_.compressedIDs,\n                    _eventData_.winnerAddr,\n                    _eventData_.winnerName,\n                    _eventData_.amountWon,\n                    _eventData_.newPot,\n                    _eventData_.P3DAmount,\n                    _eventData_.genAmount\n                );\n            }\n\n            // put eth in players vault\n            plyr_[_pID].gen = plyr_[_pID].gen.add(msg.value);\n        }\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "reLoadCore",
+        "code": "function reLoadCore(uint256 _pID, uint256 _affID, uint256 _team, uint256 _eth, F3Ddatasets.EventReturns memory _eventData_)\n        private\n    {\n        // setup local rID\n        uint256 _rID = rID_;\n\n        // grab time\n        uint256 _now = now;\n\n        // if round is active\n        if (_now > round_[_rID].strt + rndGap_ && (_now <= round_[_rID].end || (_now > round_[_rID].end && round_[_rID].plyr == 0)))\n        {\n            // get earnings from all vaults and return unused to gen vault\n            // because we use a custom safemath library.  this will throw if player\n            // tried to spend more eth than they have.\n            plyr_[_pID].gen = withdrawEarnings(_pID).sub(_eth);\n\n            // call core\n            core(_rID, _pID, _eth, _affID, _team, _eventData_);\n\n        // if round is not active and end round needs to be ran\n        } else if (_now > round_[_rID].end && round_[_rID].ended == false) {\n            // end the round (distributes pot) & start new round\n            round_[_rID].ended = true;\n            _eventData_ = endRound(_eventData_);\n\n            // build event data\n            _eventData_.compressedData = _eventData_.compressedData + (_now * 1000000000000000000);\n            _eventData_.compressedIDs = _eventData_.compressedIDs + _pID;\n\n            // fire buy and distribute event\n            emit F3Devents.onReLoadAndDistribute\n            (\n                msg.sender,\n                plyr_[_pID].name,\n                _eventData_.compressedData,\n                _eventData_.compressedIDs,\n                _eventData_.winnerAddr,\n                _eventData_.winnerName,\n                _eventData_.amountWon,\n                _eventData_.newPot,\n                _eventData_.P3DAmount,\n                _eventData_.genAmount\n            );\n        }\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "fallback",
+        "code": "function()\n        isActivated()\n        isHuman()\n        isWithinLimits(msg.value)\n        public\n        payable\n    {\n        // set up our tx event data and determine if player is new or not\n        F3Ddatasets.EventReturns memory _eventData_ = determinePID(_eventData_);\n\n        // fetch player id\n        uint256 _pID = pIDxAddr_[msg.sender];\n\n        // buy core\n        buyCore(_pID, plyr_[_pID].laff, 2, _eventData_);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "buyXid",
+        "code": "function buyXid(uint256 _affCode, uint256 _team)\n        isActivated()\n        isHuman()\n        isWithinLimits(msg.value)\n        public\n        payable\n    {\n        // set up our tx event data and determine if player is new or not\n        F3Ddatasets.EventReturns memory _eventData_ = determinePID(_eventData_);\n\n        // fetch player id\n        uint256 _pID = pIDxAddr_[msg.sender];\n\n        // manage affiliate residuals\n        // if no affiliate code was given or player tried to use their own, lolz\n        if (_affCode == 0 || _affCode == _pID)\n        {\n            // use last stored affiliate code\n            _affCode = plyr_[_pID].laff;\n\n        // if affiliate code was given & its not the same as previously stored\n        } else if (_affCode != plyr_[_pID].laff) {\n            // update last affiliate\n            plyr_[_pID].laff = _affCode;\n        }\n\n        // verify a valid team was selected\n        _team = verifyTeam(_team);\n\n        // buy core\n        buyCore(_pID, _affCode, _team, _eventData_);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "buyXaddr",
+        "code": "function buyXaddr(address _affCode, uint256 _team)\n        isActivated()\n        isHuman()\n        isWithinLimits(msg.value)\n        public\n        payable\n    {\n        // set up our tx event data and determine if player is new or not\n        F3Ddatasets.EventReturns memory _eventData_ = determinePID(_eventData_);\n\n        // fetch player id\n        uint256 _pID = pIDxAddr_[msg.sender];\n\n        // manage affiliate residuals\n        uint256 _affID;\n        // if no affiliate code was given or player tried to use their own, lolz\n        if (_affCode == address(0) || _affCode == msg.sender)\n        {\n            // use last stored affiliate code\n            _affID = plyr_[_pID].laff;\n\n        // if affiliate code was given\n        } else {\n            // get affiliate ID from aff Code\n            _affID = pIDxAddr_[_affCode];\n\n            // if affID is not the same as previously stored\n            if (_affID != plyr_[_pID].laff)\n            {\n                // update last affiliate\n                plyr_[_pID].laff = _affID;\n            }\n        }\n\n        // verify a valid team was selected\n        _team = verifyTeam(_team);\n\n        // buy core\n        buyCore(_pID, _affID, _team, _eventData_);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "buyXname",
+        "code": "function buyXname(bytes32 _affCode, uint256 _team)\n        isActivated()\n        isHuman()\n        isWithinLimits(msg.value)\n        public\n        payable\n    {\n        // set up our tx event data and determine if player is new or not\n        F3Ddatasets.EventReturns memory _eventData_ = determinePID(_eventData_);\n\n        // fetch player id\n        uint256 _pID = pIDxAddr_[msg.sender];\n\n        // manage affiliate residuals\n        uint256 _affID;\n        // if no affiliate code was given or player tried to use their own, lolz\n        if (_affCode == '' || _affCode == plyr_[_pID].name)\n        {\n            // use last stored affiliate code\n            _affID = plyr_[_pID].laff;\n\n        // if affiliate code was given\n        } else {\n            // get affiliate ID from aff Code\n            _affID = pIDxName_[_affCode];\n\n            // if affID is not the same as previously stored\n            if (_affID != plyr_[_pID].laff)\n            {\n                // update last affiliate\n                plyr_[_pID].laff = _affID;\n            }\n        }\n\n        // verify a valid team was selected\n        _team = verifyTeam(_team);\n\n        // buy core\n        buyCore(_pID, _affID, _team, _eventData_);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "reLoadXid",
+        "code": "function reLoadXid(uint256 _affCode, uint256 _team, uint256 _eth)\n        isActivated()\n        isHuman()\n        isWithinLimits(_eth)\n        public\n    {\n        // set up our tx event data\n        F3Ddatasets.EventReturns memory _eventData_;\n\n        // fetch player ID\n        uint256 _pID = pIDxAddr_[msg.sender];\n\n        // manage affiliate residuals\n        // if no affiliate code was given or player tried to use their own, lolz\n        if (_affCode == 0 || _affCode == _pID)\n        {\n            // use last stored affiliate code\n            _affCode = plyr_[_pID].laff;\n\n        // if affiliate code was given & its not the same as previously stored\n        } else if (_affCode != plyr_[_pID].laff) {\n            // update last affiliate\n            plyr_[_pID].laff = _affCode;\n        }\n\n        // verify a valid team was selected\n        _team = verifyTeam(_team);\n\n        // reload core\n        reLoadCore(_pID, _affCode, _team, _eth, _eventData_);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "reLoadXaddr",
+        "code": "function reLoadXaddr(address _affCode, uint256 _team, uint256 _eth)\n        isActivated()\n        isHuman()\n        isWithinLimits(_eth)\n        public\n    {\n        // set up our tx event data\n        F3Ddatasets.EventReturns memory _eventData_;\n\n        // fetch player ID\n        uint256 _pID = pIDxAddr_[msg.sender];\n\n        // manage affiliate residuals\n        uint256 _affID;\n        // if no affiliate code was given or player tried to use their own, lolz\n        if (_affCode == address(0) || _affCode == msg.sender)\n        {\n            // use last stored affiliate code\n            _affID = plyr_[_pID].laff;\n\n        // if affiliate code was given\n        } else {\n            // get affiliate ID from aff Code\n            _affID = pIDxAddr_[_affCode];\n\n            // if affID is not the same as previously stored\n            if (_affID != plyr_[_pID].laff)\n            {\n                // update last affiliate\n                plyr_[_pID].laff = _affID;\n            }\n        }\n\n        // verify a valid team was selected\n        _team = verifyTeam(_team);\n\n        // reload core\n        reLoadCore(_pID, _affID, _team, _eth, _eventData_);\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "reLoadXname",
+        "code": "function reLoadXname(bytes32 _affCode, uint256 _team, uint256 _eth)\n        isActivated()\n        isHuman()\n        isWithinLimits(_eth)\n        public\n    {\n        // set up our tx event data\n        F3Ddatasets.EventReturns memory _eventData_;\n\n        // fetch player ID\n        uint256 _pID = pIDxAddr_[msg.sender];\n\n        // manage affiliate residuals\n        uint256 _affID;\n        // if no affiliate code was given or player tried to use their own, lolz\n        if (_affCode == '' || _affCode == plyr_[_pID].name)\n        {\n            // use last stored affiliate code\n            _affID = plyr_[_pID].laff;\n\n        // if affiliate code was given\n        } else {\n            // get affiliate ID from aff Code\n            _affID = pIDxName_[_affCode];\n\n            // if affID is not the same as previously stored\n            if (_affID != plyr_[_pID].laff)\n            {\n                // update last affiliate\n                plyr_[_pID].laff = _affID;\n            }\n        }\n\n        // verify a valid team was selected\n        _team = verifyTeam(_team);\n\n        // reload core\n        reLoadCore(_pID, _affID, _team, _eth, _eventData_);\n    }"
+      }
+    ],
+    "library_call_chain": [
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "mul",
+        "code": "function mul(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256 c)\n    {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        require(c / a == b, \"SafeMath mul failed\");\n        return c;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256)\n    {\n        require(b <= a, \"SafeMath sub failed\");\n        return a - b;\n    }"
+      },
+      {
+        "depth": 1,
+        "library_name": "SafeMath",
+        "function_name": "add",
+        "code": "function add(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256 c)\n    {\n        c = a + b;\n        require(c >= a, \"SafeMath add failed\");\n        return c;\n    }"
+      }
+    ]
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=endRound; operation=自增; code=`rID_++;`; reason=可增长的状态变量 rID_ 进行了未受 SafeMath、运算前范围检查或编译器默认检查保护的自增，并将回绕结果写回关键轮次标识状态。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=endRound; operation=complete_safemath; code=`uint256 _win = (_pot.mul(48)) / 100;`; reason=金额计算中唯一可能溢出的乘法由 SafeMath 风格的 mul 完整保护。",
+        "scope=endRound; operation=complete_safemath; code=`uint256 _gen = (_pot.mul(potSplit_[_winTID].gen)) / 100;`; reason=分红金额计算中唯一可能溢出的乘法由 SafeMath 风格的 mul 完整保护。",
+        "scope=endRound; operation=complete_safemath; code=`uint256 _p3d = (_pot.mul(potSplit_[_winTID].p3d)) / 100;`; reason=分红金额计算中唯一可能溢出的乘法由 SafeMath 风格的 mul 完整保护。",
+        "scope=endRound; operation=complete_safemath; code=`uint256 _res = (((_pot.sub(_win)).sub(_com)).sub(_gen)).sub(_p3d);`; reason=剩余奖池计算中的全部连续减法均由 SafeMath 风格的 sub 完整保护。",
+        "scope=endRound; operation=complete_safemath; code=`uint256 _ppt = (_gen.mul(1000000000000000000)) / (round_[_rID].keys);`; reason=每单位份额计算中唯一可能溢出的乘法由 SafeMath 风格的 mul 完整保护。",
+        "scope=endRound; operation=complete_safemath; code=`uint256 _dust = _gen.sub((_ppt.mul(round_[_rID].keys)) / 1000000000000000000);`; reason=该余额计算中的乘法和减法分别由 SafeMath 风格的 mul 与 sub 完整保护。",
+        "scope=endRound; operation=complete_safemath; code=`plyr_[_winPID].win = _win.add(plyr_[_winPID].win);`; reason=获胜者余额的加法状态写入由 SafeMath 风格的 add 完整保护。",
+        "scope=endRound; operation=complete_safemath; code=`round_[_rID].mask = _ppt.add(round_[_rID].mask);`; reason=轮次 mask 的加法状态写入由 SafeMath 风格的 add 完整保护。",
+        "scope=endRound; operation=complete_safemath; code=`round_[_rID].end = now.add(rndInit_).add(rndGap_);`; reason=轮次结束时间计算中的两次加法均由 SafeMath 风格的 add 完整保护。"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

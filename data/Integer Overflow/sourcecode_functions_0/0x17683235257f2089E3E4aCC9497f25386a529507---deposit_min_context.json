@@ -1,0 +1,26 @@
+{
+  "solc_version": "^0.4.5",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "deposit",
+  "source_code": "function deposit() public payable {}",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "fallback",
+        "code": "function() payable {deposit();}"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

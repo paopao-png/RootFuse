@@ -1,0 +1,33 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "getRate",
+  "source_code": "function getRate() public view returns (uint256) {\n        if (block.timestamp <= startTime) {\n            return rate * 120;\n        }\n        return rate;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 constant public startTime = 1532260800;",
+      "uint256 rate = 100;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "medium",
+      "evidence": [
+        "scope=getRate; operation=乘法; code=`return rate * 120;`; reason=非 constant 的状态变量 rate 参与未受保护的原始乘法，乘积直接作为函数返回的费率数值；solc 版本 ^0.4.24 不提供 Solidity 0.8+ 默认算术检查。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

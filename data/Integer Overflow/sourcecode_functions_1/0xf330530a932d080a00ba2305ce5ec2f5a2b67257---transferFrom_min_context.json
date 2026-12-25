@@ -1,0 +1,48 @@
+{
+  "solc_version": "^0.4.21",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "transferFrom",
+  "source_code": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        uint256 allowance = allowed[_from][msg.sender];\n        require(balances[_from] >= _value && allowance >= _value);\n        balances[_to] += _value;\n        balances[_from] -= _value;\n        if (allowance < MAX_UINT256) {\n            allowed[_from][msg.sender] -= _value;\n        }\n        emit Transfer(_from, _to, _value);\n        return true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 constant private MAX_UINT256 = 2**256 - 1;",
+      "mapping (address => uint256) public balances;",
+      "mapping (address => mapping (address => uint256)) public allowed;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=+=; code=`balances[_to] += _value;`; reason=函数参数_value与可增长的balances[_to]参与未受保护的加法，结果写入余额这一关键状态。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=transferFrom; operation=前置范围检查; code=`require(balances[_from] >= _value && allowance >= _value);`; reason=该检查在扣减前约束同一balances[_from]被减数不小于_value。",
+        "scope=transferFrom; operation=-=; code=`balances[_from] -= _value;`; reason=该减法使用的balances[_from]与_value均受到此前前置范围检查约束，期间未改变相关操作数。",
+        "scope=transferFrom; operation=前置范围检查; code=`require(balances[_from] >= _value && allowance >= _value);`; reason=该检查在扣减前约束同一allowance被减数不小于_value。",
+        "scope=transferFrom; operation=-=; code=`allowed[_from][msg.sender] -= _value;`; reason=该减法的状态槽对应此前读取的allowance，且_value已由此前前置范围检查约束，期间没有可能改变该额度的外部调用。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

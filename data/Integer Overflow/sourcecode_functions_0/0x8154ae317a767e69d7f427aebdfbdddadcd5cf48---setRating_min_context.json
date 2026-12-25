@@ -1,0 +1,22 @@
+{
+  "solc_version": ">=0.4.0 <0.9.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "setRating",
+  "source_code": "function setRating(bytes32 _key, uint256 _value) {\n            ratings[_key] = _value;\n        }",
+  "min_context": {
+    "state_variables": [
+      "mapping (bytes32 => uint256) public ratings;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

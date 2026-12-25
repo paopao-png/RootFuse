@@ -1,0 +1,44 @@
+{
+  "solc_version": "^0.4.11",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "burn",
+  "source_code": "function burn(uint256 _value) {\n        require(balanceOf[msg.sender] >= _value);\n        balanceOf[msg.sender] -= _value;\n        balanceOf[0x0] += _value;\n        Transfer(msg.sender, 0x0, _value);\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (address => uint256) public balanceOf;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=加法复合赋值; code=`balanceOf[0x0] += _value;`; reason=函数参数_value参与未受完整保护的加法，并写入可增长的余额状态balanceOf[0x0]；编译版本约束^0.4.11不提供Solidity 0.8默认算术检查。"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=burn; operation=运算前范围检查; code=`require(balanceOf[msg.sender] >= _value);`; reason=该检查在减法前约束同一余额余额不小于同一减数_value。",
+        "scope=burn; operation=减法复合赋值; code=`balanceOf[msg.sender] -= _value;`; reason=该减法使用的被减数和减数均与前置范围检查一致，且检查与运算之间没有改变相关操作数的代码。"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

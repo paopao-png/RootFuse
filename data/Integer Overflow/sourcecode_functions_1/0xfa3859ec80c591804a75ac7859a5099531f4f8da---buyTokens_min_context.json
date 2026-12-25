@@ -1,0 +1,61 @@
+{
+  "solc_version": "^0.4.2",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "buyTokens",
+  "source_code": "function buyTokens(uint256 _numberOfTokens) public payable {\n        require(msg.value == multiply(_numberOfTokens, tokenPrice));\n        require(tokenContract.balanceOf(this) >= _numberOfTokens);\n        require(tokenContract.transfer(msg.sender, _numberOfTokens));\n        tokensSold += _numberOfTokens;\n        Sell(msg.sender, _numberOfTokens);\n    }",
+  "min_context": {
+    "state_variables": [
+      "DappToken public tokenContract;",
+      "uint256 public tokenPrice;",
+      "uint256 public tokensSold;",
+      "mapping(address => uint) balances;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "multiply",
+        "code": "function multiply(uint x, uint y) internal pure returns (uint z) {\n        require(y == 0 || (z = x * y) / y == x);\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "balanceOf",
+        "code": "function balanceOf(address tokenOwner) public constant returns (uint balance) {\n        return balances[tokenOwner];\n    }"
+      },
+      {
+        "depth": 1,
+        "function_name": "transfer",
+        "code": "function transfer(address to, uint tokens) public returns (bool success) {\n        balances[msg.sender] = safeSub(balances[msg.sender], tokens);\n        balances[to] = safeAdd(balances[to], tokens);\n        Transfer(msg.sender, to, tokens);\n        return true;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "safeSub",
+        "code": "function safeSub(uint a, uint b) public pure returns (uint c) {\n        require(b <= a);\n        c = a - b;\n    }"
+      },
+      {
+        "depth": 2,
+        "function_name": "safeAdd",
+        "code": "function safeAdd(uint a, uint b) public pure returns (uint c) {\n        c = a + b;\n        require(c >= a);\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=buyTokens; operation=加法复合赋值; code=`tokensSold += _numberOfTokens;`; reason=外部调用者提供的_numberOfTokens参与未受SafeMath、有效运算前范围检查或编译器默认检查保护的加法，并写入可增长的tokensSold状态变量。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

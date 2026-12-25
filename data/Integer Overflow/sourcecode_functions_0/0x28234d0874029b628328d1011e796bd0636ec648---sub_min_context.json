@@ -1,0 +1,34 @@
+{
+  "solc_version": "^0.4.19",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "sub",
+  "source_code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n       assert(b <= a);\n       return a - b;\n    }",
+  "min_context": {
+    "state_variables": [],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=sub; operation=前置范围检查; code=`assert(b <= a);`; reason=断言在减法前约束同一被减数a与减数b，确保b不大于a",
+        "scope=sub; operation=受保护减法; code=`return a - b;`; reason=该减法紧随有效前置检查，且相关操作数在期间未改变，因此可防止下溢"
+      ],
+      "subtypes": [
+        "valid_precondition_range_check"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

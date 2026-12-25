@@ -1,0 +1,22 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "revoke",
+  "source_code": "function revoke(address transactor, address transactee) {\n        uint32 deposit = verifications[transactor][transactee];\n        verifications[transactor][transactee] = 0;\n        if (!transactee.call.value(deposit).gas(23000)()) { throw; }\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping(address => mapping (address => uint32)) verifications;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}

@@ -1,0 +1,67 @@
+{
+  "solc_version": "^0.4.18",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "withdraw",
+  "source_code": "function withdraw() public {\n\t\tvar balance = dividends(msg.sender);\n\t\tpayouts[msg.sender] += (int256) (balance * scaleFactor);\n\t\ttotalPayouts += (int256) (balance * scaleFactor);\n\t\tcontractBalance = sub(contractBalance, balance);\n\t\tsender.transfer(balance);\n\t}",
+  "min_context": {
+    "state_variables": [
+      "uint256 constant scaleFactor = 0x10000000000000000;",
+      "mapping(address => uint256) public tokenBalance;",
+      "mapping(address => int256) public payouts;",
+      "int256 totalPayouts;",
+      "uint256 earningsPerToken;",
+      "uint256 public contractBalance;",
+      "address sender;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "dividends",
+        "code": "function dividends(address _owner) public constant returns (uint256 amount) {\n\t\treturn (uint256) ((int256)(earningsPerToken * tokenBalance[_owner]) - payouts[_owner]) / scaleFactor;\n\t}"
+      },
+      {
+        "depth": 1,
+        "function_name": "sub",
+        "code": "function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n\t\tassert(b <= a);\n\t\treturn a - b;\n\t}"
+      }
+    ],
+    "caller_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "getMeOutOfHere",
+        "code": "function getMeOutOfHere() public {\n\t\tsellMyTokens();\n        withdraw();\n\t}"
+      }
+    ],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink",
+    "explicit_arithmetic_protection"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdraw; operation=乘法、窄化转换与复合加法; code=`payouts[msg.sender] += (int256) (balance * scaleFactor);`; reason=来自内部调用 dividends 返回值的 balance 与 scaleFactor 进行未经保护的乘法并窄化转换为 int256，结果通过复合加法写入关键的 payouts 状态余额记录",
+        "scope=withdraw; operation=乘法、窄化转换与复合加法; code=`totalPayouts += (int256) (balance * scaleFactor);`; reason=来自内部调用 dividends 返回值的 balance 与 scaleFactor 进行未经保护的乘法并窄化转换为 int256，结果通过复合加法写入关键的 totalPayouts 状态总额"
+      ]
+    },
+    {
+      "pattern": "explicit_arithmetic_protection",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdraw; operation=完整安全减法调用; code=`contractBalance = sub(contractBalance, balance);`; reason=对关键 contractBalance 的减法通过 sub 安全函数完成，结合上下文中该函数的 `assert(b <= a)` 前置断言和 `return a - b` 实现，可确认该减法受到完整保护"
+      ],
+      "subtypes": [
+        "complete_safemath"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

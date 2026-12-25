@@ -1,0 +1,33 @@
+{
+  "solc_version": "^0.4.23",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "run",
+  "source_code": "function run(uint256 input) {\n        if (initialized == 0) {\n            return;\n        }\n        count -= input;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 private initialized = 0;",
+      "uint256 public count = 1;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=run; operation=减法及关键状态写入; code=`count -= input;`; reason=函数参数 input 参与对状态变量 count 的减法复合赋值，结果直接写入关键可增长状态；源码中没有对 input <= count 的运算前范围检查或 SafeMath 保护，且 ^0.4.23 不保证 Solidity 0.8+ 默认检查。"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

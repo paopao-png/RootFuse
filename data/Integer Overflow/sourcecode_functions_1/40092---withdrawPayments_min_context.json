@@ -1,0 +1,33 @@
+{
+  "solc_version": "^0.4.24",
+  "vul_type": "Integer Overflow",
+  "label": 1,
+  "function_name": "withdrawPayments",
+  "source_code": "function withdrawPayments() external returns (bool success) {\n        uint256 payment = payments[msg.sender];\n        payments[msg.sender] = 0;\n        totalBalance -= payment;\n        if (!msg.sender.call.value(payment)()) { throw; }\n        success = true;\n    }",
+  "min_context": {
+    "state_variables": [
+      "uint256 private totalBalance;",
+      "mapping(address => uint256) private payments;"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [
+    "untrusted_arithmetic_to_critical_sink"
+  ],
+  "pattern_evidence": [
+    {
+      "pattern": "untrusted_arithmetic_to_critical_sink",
+      "confidence": "high",
+      "evidence": [
+        "scope=withdrawPayments; operation=减法与关键状态写入; code=`totalBalance -= payment;`; reason=payment 来自可增长的 payments 状态映射，未见对 totalBalance 与 payment 的运算前下溢范围检查，减法结果直接写入关键总余额状态 totalBalance，且 ^0.4.24 不提供 Solidity 0.8+ 默认算术检查"
+      ]
+    }
+  ],
+  "uncertain_patterns": []
+}

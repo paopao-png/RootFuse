@@ -1,0 +1,29 @@
+{
+  "solc_version": "^0.4.0",
+  "vul_type": "Integer Overflow",
+  "label": 0,
+  "function_name": "convertToAllTable",
+  "source_code": "function convertToAllTable(uint amount, string unit)\n    external constant returns\n    (uint weiAmt,\n    uint kweiAmt,\n    uint mweiAmt,\n    uint gweiAmt,\n    uint szaboAmt,\n    uint finneyAmt,\n    uint etherAmt) {\n        uint input = etherUnits[unit];\n        (weiAmt, kweiAmt, mweiAmt, gweiAmt, szaboAmt, finneyAmt, etherAmt) = iterateTable(amount, input);\n    }",
+  "min_context": {
+    "state_variables": [
+      "mapping (string => uint) etherUnits;",
+      "string[11] unitsArray = ['wei', 'kwei', 'mwei', 'gwei', 'szabo', 'finney', 'ether', 'kether', 'mether', 'gether', 'tether'];"
+    ],
+    "structs": [],
+    "enums": [],
+    "modifiers": [],
+    "using_libraries": [],
+    "internal_call_chain": [
+      {
+        "depth": 1,
+        "function_name": "iterateTable",
+        "code": "function iterateTable(uint _amt, uint _input) private constant returns\n    (uint, uint, uint, uint, uint, uint, uint) {\n        uint[7] memory c;\n\n        for(uint i = 0; i < c.length; i++) {\n            uint output = etherUnits[unitsArray[i]];\n\n            if(_input > output)\n                c[i] = (_amt * (_input / output));\n            else\n                c[i] = (_amt / (output / _input));\n        }\n        return (c[0],c[1],c[2],c[3],c[4],c[5],c[6]);\n    }"
+      }
+    ],
+    "caller_call_chain": [],
+    "library_call_chain": []
+  },
+  "patterns": [],
+  "pattern_evidence": [],
+  "uncertain_patterns": []
+}
